@@ -8,7 +8,7 @@
   # LazyVim + lazy.nvim bootstrap; mason manages LSPs at runtime
   # LazyExtras: editor.fzf (replaces telescope), editor.neo-tree,
   #             ui.mini-starter (replaces snacks dashboard)
-  # Theme: posterpole (dark)
+  # Theme: gruvbox-material (dark, hard — matches the Dux shell theme)
   # -----------------------------------------------------------------------
   programs.neovim = {
     enable = true;
@@ -87,7 +87,7 @@
       install = {
         -- install missing plugins on startup
         missing = true,
-        colorscheme = { "posterpole", "habamax" },
+        colorscheme = { "gruvbox-material", "habamax" },
       },
       checker = {
         enabled = true,
@@ -177,16 +177,24 @@
   # ── plugins ──────────────────────────────────────────────────────────────────
 
   xdg.configFile."nvim/lua/plugins/color.lua".text = ''
-    -- posterpole — github.com/ilof2/posterpole.nvim
+    -- gruvbox-material — github.com/sainnhe/gruvbox-material
     -- Fetched by lazy.nvim; LazyVim is told to load it as the colorscheme.
     return {
       {
-        "ilof2/posterpole.nvim",
-        name = "posterpole",
+        "sainnhe/gruvbox-material",
+        name = "gruvbox-material",
         lazy = false,
         priority = 1000,
+        init = function()
+          -- Vimscript plugin: set before the colorscheme loads.
+          vim.o.background = "dark"
+          vim.g.gruvbox_material_background = "hard"
+          vim.g.gruvbox_material_foreground = "material"
+          vim.g.gruvbox_material_better_performance = 1
+          vim.g.gruvbox_material_enable_italic = 1
+        end,
       },
-      { "LazyVim/LazyVim", opts = { colorscheme = "posterpole" } },
+      { "LazyVim/LazyVim", opts = { colorscheme = "gruvbox-material" } },
     }
   '';
 
