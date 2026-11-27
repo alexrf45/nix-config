@@ -166,6 +166,12 @@ in
     '';
   };
 
+  # Wallpaper for the Dux session; Dux keeps the chosen path in its own state.
+  xdg.configFile."pictures/zen-enso.png" = {
+    source = ../../dotfiles/pictures/zen-enso.png;
+    force = true;
+  };
+
   # satty --output-filename won't create the directory itself.
   systemd.user.tmpfiles.rules = ["d %h/media/images 0755 - - -"];
 
