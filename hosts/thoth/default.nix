@@ -50,6 +50,12 @@
 
   networking.hostName = "thoth";
 
+  # nixpkgs defaults EDITOR to nano; HM's nvim export only reaches login shells.
+  environment.variables = {
+    EDITOR = "nvim";
+    VISUAL = "nvim";
+  };
+
   # Tailscale mesh VPN (mirrors the Debian tailscale setup).
   services.tailscale.enable = true;
 

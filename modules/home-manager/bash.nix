@@ -166,6 +166,10 @@
       # guard, so a new shell is enough. See the fzf block in packages.nix.
       export FZF_DEFAULT_OPTS_FILE="${config.xdg.configHome}/fzf/fzfrc"
 
+      # Also set system-wide (hosts/thoth); re-exported here for the same reason.
+      export EDITOR="nvim"
+      export VISUAL="nvim"
+
       # Prompt is starship (starship.nix); it renders the venv itself.
       VIRTUAL_ENV_DISABLE_PROMPT=1
 
