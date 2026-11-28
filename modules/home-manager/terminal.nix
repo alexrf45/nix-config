@@ -19,20 +19,20 @@
       confirm_os_window_close = 0;
       enable_audio_bell = "no";
 
-      # gruvbox-material (dark, hard / material fg) — hexes from the upstream
-      # palette in autoload/gruvbox_material.vim; bg = nvim bg0 (#1d2021)
-      background = "#1d2021";
+      # gruvbox-material (dark, medium / material fg) — hexes from the upstream
+      # palette in autoload/gruvbox_material.vim; bg = nvim bg0 (#282828)
+      background = "#282828";
       foreground = "#d4be98";
 
       cursor = "#d4be98";
-      cursor_text_color = "#1d2021";
+      cursor_text_color = "#282828";
       url_color = "#7daea3";
 
-      selection_background = "#3c3836";
+      selection_background = "#45403d";
       selection_foreground = "#d4be98";
 
       # normal — upstream maps :terminal black to bg5, white to fg0
-      color0 = "#504945"; # black
+      color0 = "#5a524c"; # black
       color1 = "#ea6962"; # red
       color2 = "#a9b665"; # green
       color3 = "#d8a657"; # yellow
@@ -52,12 +52,12 @@
       color14 = "#89b482"; # bright cyan
       color15 = "#ddc7a1"; # bright white
 
-      active_tab_foreground = "#1d2021";
+      active_tab_foreground = "#282828";
       active_tab_background = "#7daea3";
       inactive_tab_foreground = "#d4be98";
-      inactive_tab_background = "#282828";
+      inactive_tab_background = "#32302f";
       active_border_color = "#7daea3";
-      inactive_border_color = "#282828";
+      inactive_border_color = "#32302f";
       bell_border_color = "#d8a657";
     };
   };

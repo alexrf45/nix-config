@@ -100,9 +100,9 @@
     name = "gruvbox-material"
 
     [themes.palette]
-    background = "#1d2021"
+    background = "#282828"
     foreground = "#d4be98"
-    black = "#504945"
+    black = "#5a524c"
     red = "#ea6962"
     green = "#a9b665"
     yellow = "#d8a657"
@@ -121,21 +121,21 @@
 
     [themes.component_style]
     block_title = { fg = "#d8a657", modifiers = ["Bold"] }
-    border = { fg = "#504945" }
+    border = { fg = "#5a524c" }
     playback_status = { fg = "#a9b665", modifiers = ["Bold"] }
     playback_track = { fg = "#ddc7a1", modifiers = ["Bold"] }
     playback_artists = { fg = "#7daea3" }
     playback_album = { fg = "#d3869b" }
     playback_genres = { fg = "#89b482" }
     playback_metadata = { fg = "#928374" }
-    playback_progress_bar = { fg = "#d8a657", bg = "#3c3836" }
-    playback_progress_bar_unfilled = { fg = "#3c3836" }
+    playback_progress_bar = { fg = "#d8a657", bg = "#45403d" }
+    playback_progress_bar_unfilled = { fg = "#45403d" }
     current_playing = { fg = "#a9b665", modifiers = ["Bold"] }
     page_desc = { fg = "#d8a657", modifiers = ["Bold"] }
     playlist_desc = { fg = "#928374" }
     table_header = { fg = "#7daea3", modifiers = ["Bold"] }
-    selection = { bg = "#3c3836", fg = "#ddc7a1", modifiers = ["Bold"] }
-    secondary_row = { bg = "#282828" }
+    selection = { bg = "#45403d", fg = "#ddc7a1", modifiers = ["Bold"] }
+    secondary_row = { bg = "#32302f" }
     like = { fg = "#ea6962", modifiers = ["Bold"] }
     lyrics_played = { fg = "#928374" }
     lyrics_playing = { fg = "#d8a657", modifiers = ["Bold"] }

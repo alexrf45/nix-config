@@ -74,7 +74,7 @@ through `dms ipc` (`dms ipc call settings get <key>` reads one back). Current st
 
 - `currentThemeCategory` / `currentThemeName` — `registry` + `custom` when a theme file is in use;
 - `customThemeFile` — e.g. `~/.config/dms/themes/gruvboxMaterial/theme.json`;
-- `registryThemeVariants` — e.g. `{"gruvboxMaterial": "hard"}`.
+- `registryThemeVariants` — e.g. `{"gruvboxMaterial": "medium"}`.
 
 A theme file carries `dark`/`light` roles (`primary`, `secondary`, `surfaceText`, `outline`,
 `error`, …) plus `variants.options[]` giving `surface`/`background`/`surfaceContainer*` per

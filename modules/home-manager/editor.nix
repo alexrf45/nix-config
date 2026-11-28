@@ -8,7 +8,7 @@
   # LazyVim + lazy.nvim bootstrap; mason manages LSPs at runtime
   # LazyExtras: editor.fzf (replaces telescope), editor.neo-tree,
   #             ui.mini-starter (replaces snacks dashboard)
-  # Theme: gruvbox-material (dark, hard — matches the Dux shell theme)
+  # Theme: gruvbox-material (dark, medium — matches the Dux shell theme)
   # -----------------------------------------------------------------------
   programs.neovim = {
     enable = true;
@@ -188,7 +188,7 @@
         init = function()
           -- Vimscript plugin: set before the colorscheme loads.
           vim.o.background = "dark"
-          vim.g.gruvbox_material_background = "hard"
+          vim.g.gruvbox_material_background = "medium"
           vim.g.gruvbox_material_foreground = "material"
           vim.g.gruvbox_material_better_performance = 1
           vim.g.gruvbox_material_enable_italic = 1
