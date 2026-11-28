@@ -39,8 +39,8 @@
 
   # -----------------------------------------------------------------------
   # Session palette — single source of truth for i3 borders, i3bar, i3status
-  # and rofi. Currently posterpole (ilof2/posterpole.nvim), mapped from its
-  # kitty port + lua/posterpole/colors.lua roles so the X11 session matches kitty/neovim.
+  # and rofi. Still posterpole (ilof2/posterpole.nvim) — kitty/neovim moved to
+  # gruvbox-material, so the X11 fallback no longer matches the Wayland session.
   # Accent is func blue, the same as kitty's active tab/border.
   # -----------------------------------------------------------------------
   palette = {

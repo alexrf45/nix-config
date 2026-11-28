@@ -18,7 +18,7 @@
   # literal ID would leak to both the moment this file is rendered.
   # ---------------------------------------------------------------------------
   xdg.configFile."spotify-player/app.toml".text = ''
-    theme = "posterpole"
+    theme = "gruvbox-material"
     client_id_command = { command = "cat", args = ["/run/secrets/spotify-client-id"] }
     client_port = 8080
     login_redirect_uri = "http://127.0.0.1:8989/login"
@@ -84,61 +84,61 @@
   '';
 
   # ---------------------------------------------------------------------------
-  # Theme: posterpole (ilof2/posterpole.nvim), matching kitty
+  # Theme: gruvbox-material (sainnhe/gruvbox-material), matching kitty
   # (modules/home-manager/terminal.nix) and neovim (editor.nix).
   #
   # Hexes are lifted verbatim from the kitty palette so the TUI sits flush
-  # against the terminal it runs in; component styles reuse posterpole.nvim's own
-  # palette roles (comment borders, special muted text, green highlights).
+  # against the terminal it runs in; component styles reuse gruvbox-material's own
+  # palette roles (grey borders, muted metadata, green highlights).
   #
-  # Referenced by `theme = "posterpole"` in app.toml above. A theme named
+  # Referenced by `theme = "gruvbox-material"` in app.toml above. A theme named
   # there but absent here falls back to `default` silently, with no error, which
   # is exactly how the previous `theme = "dracula"` line sat inert.
   # ---------------------------------------------------------------------------
   xdg.configFile."spotify-player/theme.toml".text = ''
     [[themes]]
-    name = "posterpole"
+    name = "gruvbox-material"
 
     [themes.palette]
-    background = "#141414"
-    foreground = "#aea79c"
-    black = "#2c2c30"
-    red = "#a97070"
-    green = "#778c73"
-    yellow = "#cc9166"
-    blue = "#6c7f93"
-    magenta = "#b894af"
-    cyan = "#8ea4a2"
-    white = "#afa79d"
-    bright_black = "#a5a59c"
-    bright_red = "#bc8f8f"
-    bright_green = "#92a38f"
-    bright_yellow = "#d9ac8c"
-    bright_blue = "#8a99a8"
-    bright_magenta = "#ccb3c6"
-    bright_cyan = "#8fa4a2"
-    bright_white = "#c6c0b9"
+    background = "#282828"
+    foreground = "#d4be98"
+    black = "#5a524c"
+    red = "#ea6962"
+    green = "#a9b665"
+    yellow = "#d8a657"
+    blue = "#7daea3"
+    magenta = "#d3869b"
+    cyan = "#89b482"
+    white = "#d4be98"
+    bright_black = "#928374"
+    bright_red = "#ea6962"
+    bright_green = "#a9b665"
+    bright_yellow = "#d8a657"
+    bright_blue = "#7daea3"
+    bright_magenta = "#d3869b"
+    bright_cyan = "#89b482"
+    bright_white = "#ddc7a1"
 
     [themes.component_style]
-    block_title = { fg = "#cc9166", modifiers = ["Bold"] }
-    border = { fg = "#4d4d4d" }
-    playback_status = { fg = "#92a38f", modifiers = ["Bold"] }
-    playback_track = { fg = "#aea79c", modifiers = ["Bold"] }
-    playback_artists = { fg = "#6c7f93" }
-    playback_album = { fg = "#b894af" }
-    playback_genres = { fg = "#8ea4a2" }
-    playback_metadata = { fg = "#a8968a" }
-    playback_progress_bar = { fg = "#cc9166", bg = "#4d4d4d" }
-    playback_progress_bar_unfilled = { fg = "#4d4d4d" }
-    current_playing = { fg = "#92a38f", modifiers = ["Bold"] }
-    page_desc = { fg = "#cc9166", modifiers = ["Bold"] }
-    playlist_desc = { fg = "#a8968a" }
-    table_header = { fg = "#6c7f93", modifiers = ["Bold"] }
-    selection = { bg = "#4d4d4d", fg = "#aea79c", modifiers = ["Bold"] }
-    secondary_row = { bg = "#2c2c30" }
-    like = { fg = "#a97070", modifiers = ["Bold"] }
-    lyrics_played = { fg = "#a8968a" }
-    lyrics_playing = { fg = "#cc9166", modifiers = ["Bold"] }
-    visualization = { low = "#6c7f93", mid = "#92a38f", high = "#a97070" }
+    block_title = { fg = "#d8a657", modifiers = ["Bold"] }
+    border = { fg = "#5a524c" }
+    playback_status = { fg = "#a9b665", modifiers = ["Bold"] }
+    playback_track = { fg = "#ddc7a1", modifiers = ["Bold"] }
+    playback_artists = { fg = "#7daea3" }
+    playback_album = { fg = "#d3869b" }
+    playback_genres = { fg = "#89b482" }
+    playback_metadata = { fg = "#928374" }
+    playback_progress_bar = { fg = "#d8a657", bg = "#45403d" }
+    playback_progress_bar_unfilled = { fg = "#45403d" }
+    current_playing = { fg = "#a9b665", modifiers = ["Bold"] }
+    page_desc = { fg = "#d8a657", modifiers = ["Bold"] }
+    playlist_desc = { fg = "#928374" }
+    table_header = { fg = "#7daea3", modifiers = ["Bold"] }
+    selection = { bg = "#45403d", fg = "#ddc7a1", modifiers = ["Bold"] }
+    secondary_row = { bg = "#32302f" }
+    like = { fg = "#ea6962", modifiers = ["Bold"] }
+    lyrics_played = { fg = "#928374" }
+    lyrics_playing = { fg = "#d8a657", modifiers = ["Bold"] }
+    visualization = { low = "#7daea3", mid = "#a9b665", high = "#ea6962" }
   '';
 }

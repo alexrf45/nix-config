@@ -151,19 +151,25 @@ in
       bars = [];
     };
 
-    # base16-bright window border colours + display/idle tweaks.
+    # gruvbox-material (dark, medium) window border colours + display/idle tweaks.
     extraConfig = ''
       # client.<state> border background text indicator child_border
-      client.focused          #6fb3d2 #6fb3d2 #000000 #6fb3d2 #6fb3d2
-      client.focused_inactive #303030 #303030 #e0e0e0 #303030 #303030
-      client.unfocused        #000000 #000000 #b0b0b0 #000000 #000000
-      client.urgent           #fb0120 #fb0120 #ffffff #fb0120 #fb0120
+      client.focused          #7daea3 #7daea3 #282828 #7daea3 #7daea3
+      client.focused_inactive #32302f #32302f #d4be98 #32302f #32302f
+      client.unfocused        #282828 #282828 #928374 #282828 #282828
+      client.urgent           #ea6962 #ea6962 #282828 #ea6962 #ea6962
 
       # External display: names differ from X11 (HDMI-A-1 vs HDMI-1) — check
       # `swaymsg -t get_outputs` and uncomment/adjust as needed:
       # output HDMI-A-1 mode 1920x1080 position 0,0
       # output eDP-1 position 0,0
     '';
+  };
+
+  # Wallpaper for the Dux session; Dux keeps the chosen path in its own state.
+  xdg.configFile."pictures/zen-enso.png" = {
+    source = ../../dotfiles/pictures/zen-enso.png;
+    force = true;
   };
 
   # satty --output-filename won't create the directory itself.
