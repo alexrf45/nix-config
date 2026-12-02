@@ -22,6 +22,7 @@
     ../../../modules/home-manager/desktop.nix # Sway + Dux (Wayland), alongside i3
     ../../../modules/home-manager/dev-tools
     ../../../modules/home-manager/packages.nix
+    ../../../modules/home-manager/rss.nix # sfeed reader + the 16-feed reading list
     ../../../modules/home-manager/ssh.nix
     ../../../modules/home-manager/spotify-player.nix # thoth-only: needs the sops client-ID secret
   ];

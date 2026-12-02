@@ -10,4 +10,5 @@
   desktopI3  = import ./desktop-i3.nix;   # thoth — i3 (X11)
   devTools   = import ./dev-tools.nix;
   packages   = import ./packages.nix;
+  rss        = import ./rss.nix;
 }

@@ -454,15 +454,6 @@
     local function uuid() return os.date("%Y%m%d%H%M") end
     local function rfc3339() return os.date("%Y-%m-%dT%H:%M:%SZ") end
 
-    -- drafts/ keeps the prose title: spaces -> "_", punctuation dropped.
-    -- Poems and prose are titled works, not zettels (see naming-and-structure).
-    local function draft_name(title)
-      local s = title:gsub("[^%w%s%-%.]", "")
-      s = s:gsub("%s+", "_"):gsub("_+", "_")
-      s = s:gsub("^_+", ""):gsub("_+$", "")
-      return s
-    end
-
     local function read_template(name)
       local path = vault .. "/templates/" .. name
       local f = io.open(path, "r")
@@ -583,7 +574,6 @@
     function M.new_fleeting()   from_template("note.md", "Fleeting note: ", "inbox") end
     function M.new_literature() from_template("literature.md", "Literature note: ") end
     function M.new_project()    from_template("project.md", "Project note: ") end
-    function M.new_poem()       from_template("poem.md", "Poem title: ", "drafts", draft_name) end
 
     function M.show_backlinks()
       local name = vim.fn.expand("%:t:r")
@@ -713,7 +703,6 @@
         { "New fleeting",   M.new_fleeting },
         { "New literature", M.new_literature },
         { "New project",    M.new_project },
-        { "New poem",       M.new_poem },
         { "Follow link",  M.follow_link },
         { "Show tags",    M.show_tags },
         { "Backlinks",    M.show_backlinks },
@@ -752,7 +741,6 @@
           { "<leader>znl", function() M.new_literature() end, desc = "New literature note" },
           { "<leader>znp", function() M.new_project() end,    desc = "New project note" },
           { "<leader>za", function() M.new_note() end,        desc = "New templated note" },
-          { "<leader>zp", function() M.new_poem() end,        desc = "New poem" },
           { "<leader>zb", function() M.show_backlinks() end,  desc = "Backlinks" },
           { "<leader>zt", function() M.show_tags() end,       desc = "Tag browser" },
           { "<leader>zI", function() M.insert_img_link() end, desc = "Insert image link" },
