@@ -61,6 +61,7 @@ xkb, portals), so it stays imported — see `docs/desktop.md`.
 - horus GPU (retired host): NVIDIA PRIME offload (AMD drives the display, NVIDIA on demand).
 - Sound: PipeWire + WirePlumber; Display: Sway + Dux Shell (Wayland) is the default session, i3 (X11) the fallback — `docs/desktop.md`.
 - Secrets: SOPS + age (key at `~/.config/sops/age/keys.txt`, never in the repo → `/run/secrets/` after activation).
+- Security-research VMs: ephemeral libvirt/KVM guests (Kali + a NixOS attacker VM + Windows) via `modules/nixos/lab.nix` and the `lab` CLI — `docs/lab.md`.
 
 > **Note:** the security-research tooling (CTF/pentest devShells, `secBundles`, the `scrt`
 > engagement scaffolder, vendored offensive tools) was retired in 2026-07 — day-to-day is now

@@ -1,0 +1,12 @@
+<!-- lab-isolated: no forwarding. Guests reach each other and lab targets only,
+     never the host LAN or internet. Use for AD/Windows target subnets. -->
+<network>
+  <name>lab-isolated</name>
+  <bridge name="virbr-lab0" stp="on" delay="0"/>
+  <domain name="lab.isolated" localOnly="yes"/>
+  <ip address="10.66.0.1" netmask="255.255.255.0">
+    <dhcp>
+      <range start="10.66.0.100" end="10.66.0.199"/>
+    </dhcp>
+  </ip>
+</network>

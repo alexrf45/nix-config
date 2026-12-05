@@ -15,6 +15,7 @@
     ../../modules/nixos/dux.nix              # Dux Shell (Sway session only)
     ../../modules/nixos/audio.nix
     ../../modules/nixos/virtualisation.nix
+    ../../modules/nixos/lab.nix              # libvirt/KVM security-research VMs + `lab` CLI
     ../../modules/nixos/smartcard.nix
     ../../modules/nixos/avd4linux.nix        # Azure Virtual Desktop + CAC (needs smartcard.nix)
     #../../modules/nixos/imobile.nix          # iOS-over-USB (iPhone backup / iMessage export)
@@ -64,11 +65,8 @@
   # upgrades the whole install. Drop it once stable reaches >= 1.102.
   services.tailscale.package = pkgs-unstable.tailscale;
 
-  # libvirt/KVM + virt-manager (mirrors the Debian QEMU/libvirt setup).
-  # Docker is already enabled by modules/nixos/virtualisation.nix.
-  virtualisation.libvirtd.enable = true;
-  programs.virt-manager.enable = true;
-  users.users.fr3d.extraGroups = [ "libvirtd" "kvm" ];
+  # libvirt/KVM now lives in modules/nixos/lab.nix (imported above).
+  # Docker is enabled by modules/nixos/virtualisation.nix.
 
   # Set once during initial install — never change after activation
   system.stateVersion = "25.11";
