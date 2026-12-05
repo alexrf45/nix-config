@@ -19,6 +19,10 @@ LAB_WORKSPACES="${LAB_WORKSPACES:-$HOME/labs}"
 KALI_VERSION="${KALI_VERSION:-2026.3}"
 KALI_MIRROR="${KALI_MIRROR:-https://cdimage.kali.org}"
 
+# scratch dir for image builds; cleaned up on exit, die paths included
+work=""
+trap 'if [ -n "$work" ]; then rm -rf "$work"; fi' EXIT
+
 die() {
   echo "lab: $*" >&2
   exit 1
@@ -41,9 +45,7 @@ build_kali() {
 
   local base="kali-linux-${KALI_VERSION}-qemu-amd64.7z"
   local url="$KALI_MIRROR/kali-${KALI_VERSION}/$base"
-  local work
   work="$(mktemp -d "${TMPDIR:-/tmp}/lab-kali.XXXXXX")"
-  trap 'rm -rf "$work"' RETURN
 
   info "fetching $base"
   curl -fL --progress-bar -o "$work/$base" "$url" ||
