@@ -1,0 +1,324 @@
+#!/usr/bin/env bash
+# lab — ephemeral security-research VMs on libvirt/KVM.
+#
+# Golden images are built once; each `lab up` spins a throwaway qcow2 overlay
+# backed by the golden image and a *transient* libvirt domain (virsh create),
+# so a reboot or `lab down` leaves the golden image pristine. Only an explicit
+# per-engagement workspace (~/labs/<name>, virtiofs-shared) persists.
+#
+# Paths (override via env):
+#   LAB_IMAGES     golden images + run overlays   (default /var/lib/lab/images)
+#   LAB_ISO        installer / driver ISOs        (default /var/lib/lab/iso)
+#   LAB_WORKSPACES per-engagement workdirs        (default ~/labs)
+#   VIRTIO_WIN     virtio-win driver tree         (injected by the Nix wrapper)
+
+LAB_IMAGES="${LAB_IMAGES:-/var/lib/lab/images}"
+LAB_ISO="${LAB_ISO:-/var/lib/lab/iso}"
+LAB_WORKSPACES="${LAB_WORKSPACES:-$HOME/labs}"
+
+KALI_VERSION="${KALI_VERSION:-2026.3}"
+KALI_MIRROR="${KALI_MIRROR:-https://cdimage.kali.org}"
+
+die() {
+  echo "lab: $*" >&2
+  exit 1
+}
+
+info() { echo "==> $*" >&2; }
+
+need_dirs() {
+  [ -d "$LAB_IMAGES" ] || die "image dir $LAB_IMAGES missing — rebuild with modules/nixos/lab.nix enabled"
+  mkdir -p "$LAB_ISO" "$LAB_WORKSPACES"
+}
+
+# --- golden image builders --------------------------------------------------
+
+build_kali() {
+  need_dirs
+  local golden="$LAB_IMAGES/kali.qcow2"
+  [ -e "$golden" ] && ! [ "${FORCE:-}" = 1 ] &&
+    die "$golden exists — pass FORCE=1 to rebuild"
+
+  local base="kali-linux-${KALI_VERSION}-qemu-amd64.7z"
+  local url="$KALI_MIRROR/kali-${KALI_VERSION}/$base"
+  local work
+  work="$(mktemp -d "${TMPDIR:-/tmp}/lab-kali.XXXXXX")"
+  trap 'rm -rf "$work"' RETURN
+
+  info "fetching $base"
+  curl -fL --progress-bar -o "$work/$base" "$url" ||
+    die "download failed ($url)"
+
+  info "verifying SHA256"
+  local sums="$work/SHA256SUMS"
+  curl -fsL -o "$sums" "$KALI_MIRROR/kali-${KALI_VERSION}/SHA256SUMS" ||
+    die "could not fetch SHA256SUMS"
+  local want
+  want="$(grep " $base\$" "$sums" | awk '{print $1}')"
+  [ -n "$want" ] || die "no checksum for $base in SHA256SUMS"
+  local got
+  got="$(sha256sum "$work/$base" | awk '{print $1}')"
+  [ "$want" = "$got" ] || die "checksum mismatch: want $want got $got"
+  info "checksum OK"
+
+  info "extracting image"
+  ( cd "$work" && 7z x -y "$base" >/dev/null ) || die "7z extraction failed"
+  local src
+  src="$(find "$work" -name '*.qcow2' | head -1)"
+  [ -n "$src" ] || die "no qcow2 found in archive"
+
+  info "installing golden image -> $golden"
+  qemu-img convert -O qcow2 "$src" "$golden"
+  info "kali golden ready. Snapshot it clean after first boot:  lab up kali --image kali"
+}
+
+build_virtio_iso() {
+  need_dirs
+  [ -n "${VIRTIO_WIN:-}" ] || die "VIRTIO_WIN unset (the Nix wrapper injects it)"
+  local out="$LAB_ISO/virtio-win.iso"
+  info "building virtio-win driver ISO from $VIRTIO_WIN"
+  xorriso -as mkisofs -quiet -o "$out" -V virtio-win -J -r "$VIRTIO_WIN"
+  info "virtio-win ISO -> $out"
+}
+
+build_windows() {
+  need_dirs
+  local rel="${WIN_RELEASE:-11}"
+  info "fetching Windows $rel media via quickget into $LAB_ISO"
+  ( cd "$LAB_ISO" && quickget windows "$rel" ) ||
+    die "quickget failed"
+  [ -e "$LAB_ISO/virtio-win.iso" ] || build_virtio_iso
+  cat >&2 <<EOF
+
+==> Windows media + virtio-win ISO are in $LAB_ISO.
+    Create the golden disk and run the installer:
+
+      qemu-img create -f qcow2 "$LAB_IMAGES/win${rel}.qcow2" 64G
+      lab up winsetup --image win${rel} --uefi --tpm --net nat \\
+        --iso "$LAB_ISO/windows/"*.iso --iso2 "$LAB_ISO/virtio-win.iso"
+
+    At the disk-selection screen, Load driver -> the virtio-win CD
+    (vioscsi + NetKVM). Install guest-agent + spice-vdagent afterwards,
+    then shut down: win${rel}.qcow2 is now your golden image.
+    See lab/windows/README.md for the autounattend path.
+EOF
+}
+
+# --- domain lifecycle -------------------------------------------------------
+
+emit_domain_xml() {
+  # args consumed from the caller's locals (name, ram, cpus, overlay, …)
+  local tpm_block="" fw_attr="" iso_block="" iso2_block="" net_blocks="" ws_block=""
+
+  if [ "$uefi" = 1 ]; then
+    fw_attr=" firmware='efi'"
+  fi
+  if [ "$tpm" = 1 ]; then
+    tpm_block="<tpm model='tpm-crb'><backend type='emulator' version='2.0'/></tpm>"
+  fi
+  if [ -n "$iso" ]; then
+    iso_block="<disk type='file' device='cdrom'><driver name='qemu' type='raw'/><source file='$iso'/><target dev='sda' bus='sata'/><readonly/></disk>"
+  fi
+  if [ -n "$iso2" ]; then
+    iso2_block="<disk type='file' device='cdrom'><driver name='qemu' type='raw'/><source file='$iso2'/><target dev='sdb' bus='sata'/><readonly/></disk>"
+  fi
+  case "$net" in
+    isolated) net_blocks="<interface type='network'><source network='lab-isolated'/><model type='virtio'/></interface>" ;;
+    nat) net_blocks="<interface type='network'><source network='lab-nat'/><model type='virtio'/></interface>" ;;
+    both) net_blocks="<interface type='network'><source network='lab-nat'/><model type='virtio'/></interface><interface type='network'><source network='lab-isolated'/><model type='virtio'/></interface>" ;;
+    none) net_blocks="" ;;
+    *) die "unknown --net '$net' (isolated|nat|both|none)" ;;
+  esac
+  if [ -n "$workspace_dir" ]; then
+    ws_block="<filesystem type='mount' accessmode='passthrough'><driver type='virtiofs'/><source dir='$workspace_dir'/><target dir='workspace'/></filesystem>"
+  fi
+
+  cat <<EOF
+<domain type='kvm'>
+  <name>$domname</name>
+  <memory unit='KiB'>$((ram_mb * 1024))</memory>
+  <currentMemory unit='KiB'>$((ram_mb * 1024))</currentMemory>
+  <memoryBacking><source type='memfd'/><access mode='shared'/></memoryBacking>
+  <vcpu>$cpus</vcpu>
+  <os$fw_attr>
+    <type arch='x86_64' machine='q35'>hvm</type>
+    <boot dev='hd'/>
+    <boot dev='cdrom'/>
+  </os>
+  <features><acpi/><apic/></features>
+  <cpu mode='host-passthrough' check='none' migratable='off'/>
+  <clock offset='variable' basis='utc'>
+    <timer name='rtc' tickpolicy='catchup'/>
+    <timer name='pit' tickpolicy='delay'/>
+    <timer name='hpet' present='no'/>
+  </clock>
+  <on_poweroff>destroy</on_poweroff>
+  <on_reboot>restart</on_reboot>
+  <on_crash>destroy</on_crash>
+  <devices>
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='qcow2' discard='unmap'/>
+      <source file='$overlay'/>
+      <target dev='vda' bus='virtio'/>
+    </disk>
+    $iso_block
+    $iso2_block
+    $net_blocks
+    $tpm_block
+    $ws_block
+    <channel type='spicevmc'><target type='virtio' name='com.redhat.spice.0'/></channel>
+    <channel type='unix'><target type='virtio' name='org.qemu.guest_agent.0'/></channel>
+    <input type='tablet' bus='usb'/>
+    <graphics type='spice' autoport='yes'><listen type='address'/><image compression='off'/></graphics>
+    <video><model type='qxl'/></video>
+    <redirdev bus='usb' type='spicevmc'/>
+    <memballoon model='virtio'/>
+    <rng model='virtio'><backend model='random'>/dev/urandom</backend></rng>
+  </devices>
+</domain>
+EOF
+}
+
+cmd_up() {
+  need_dirs
+  local name="" image="" net="nat" ram_mb=8192 cpus=4
+  local uefi=0 tpm=0 want_ws=0 iso="" iso2="" workspace_dir=""
+
+  name="${1:-}"
+  [ -n "$name" ] || die "usage: lab up <name> --image <img> [opts]"
+  shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --image) image="$2"; shift 2 ;;
+      --net) net="$2"; shift 2 ;;
+      --ram) ram_mb="$(ram_to_mb "$2")"; shift 2 ;;
+      --cpus) cpus="$2"; shift 2 ;;
+      --uefi) uefi=1; shift ;;
+      --tpm) tpm=1; shift ;;
+      --workspace) want_ws=1; shift ;;
+      --iso) iso="$2"; shift 2 ;;
+      --iso2) iso2="$2"; shift 2 ;;
+      *) die "unknown option '$1'" ;;
+    esac
+  done
+  [ -n "$image" ] || die "--image required (a golden image basename, e.g. kali)"
+  case "$image" in win*) uefi=1; tpm=1 ;; esac
+
+  local golden="$LAB_IMAGES/$image.qcow2"
+  [ -e "$golden" ] || die "golden image $golden not found — build it first (lab build $image)"
+
+  local domname="lab-$name"
+  virsh dominfo "$domname" >/dev/null 2>&1 &&
+    die "domain $domname already running — lab down $name first"
+
+  local overlay="$LAB_IMAGES/run-$name.qcow2"
+  [ -e "$overlay" ] && die "overlay $overlay exists — lab down $name first"
+  info "creating ephemeral overlay backed by $image.qcow2"
+  qemu-img create -q -f qcow2 -F qcow2 -b "$golden" "$overlay" >/dev/null
+
+  if [ "$want_ws" = 1 ]; then
+    workspace_dir="$LAB_WORKSPACES/$name"
+    mkdir -p "$workspace_dir"
+    info "workspace $workspace_dir shared as virtiofs tag 'workspace'"
+  fi
+
+  local xml
+  xml="$(mktemp "${TMPDIR:-/tmp}/lab-$name.XXXXXX.xml")"
+  emit_domain_xml >"$xml"
+  info "starting transient domain $domname (${ram_mb}MiB, ${cpus} vcpu, net=$net)"
+  virsh create "$xml" || { rm -f "$overlay" "$xml"; die "virsh create failed"; }
+  rm -f "$xml"
+  info "launching viewer"
+  virt-viewer --attach --wait "$domname" >/dev/null 2>&1 &
+  echo "$domname up. Console: virt-viewer --attach $domname   Stop: lab down $name"
+}
+
+cmd_down() {
+  local name="${1:-}"
+  [ -n "$name" ] || die "usage: lab down <name>"
+  local domname="lab-$name"
+  if virsh dominfo "$domname" >/dev/null 2>&1; then
+    info "destroying $domname"
+    virsh destroy "$domname" >/dev/null 2>&1 || true
+  fi
+  local overlay="$LAB_IMAGES/run-$name.qcow2"
+  if [ -e "$overlay" ]; then
+    info "removing overlay $overlay (golden image untouched)"
+    rm -f "$overlay"
+  fi
+  echo "$name down."
+}
+
+cmd_ls() {
+  echo "Running lab domains:"
+  virsh list --name 2>/dev/null | grep '^lab-' || echo "  (none)"
+  echo
+  echo "Golden images in $LAB_IMAGES:"
+  find "$LAB_IMAGES" -maxdepth 1 -name '*.qcow2' ! -name 'run-*' -printf '  %f\n' 2>/dev/null || true
+}
+
+cmd_clean() {
+  info "pruning run overlays with no live domain"
+  local f name
+  for f in "$LAB_IMAGES"/run-*.qcow2; do
+    [ -e "$f" ] || continue
+    name="$(basename "$f" .qcow2)"; name="${name#run-}"
+    if ! virsh dominfo "lab-$name" >/dev/null 2>&1; then
+      info "rm $f"
+      rm -f "$f"
+    fi
+  done
+  echo "clean done. (Workspaces in $LAB_WORKSPACES are left intact.)"
+}
+
+ram_to_mb() {
+  local v="$1"
+  case "$v" in
+    *[Gg]) echo $(( ${v%[Gg]} * 1024 )) ;;
+    *[Mm]) echo "${v%[Mm]}" ;;
+    *) echo "$v" ;;
+  esac
+}
+
+cmd_build() {
+  case "${1:-}" in
+    kali) build_kali ;;
+    virtio-iso) build_virtio_iso ;;
+    windows) build_windows ;;
+    *) die "usage: lab build <kali|windows|virtio-iso>" ;;
+  esac
+}
+
+usage() {
+  cat <<'EOF'
+lab — ephemeral security-research VMs on libvirt/KVM
+
+  lab build kali|windows|virtio-iso   build a golden image / driver ISO
+  lab up <name> --image <img> [opts]  spin a throwaway overlay + transient VM
+  lab down <name>                     destroy the VM and its overlay
+  lab ls                              list running lab VMs and golden images
+  lab clean                           prune overlays with no live domain
+
+up options:
+  --image <img>       golden image basename (kali, win11, …)   [required]
+  --net isolated|nat|both|none                                 [nat]
+  --ram 8G  --cpus 4
+  --uefi  --tpm       OVMF firmware / emulated TPM 2.0 (auto for win*)
+  --workspace         share ~/labs/<name> into the guest (virtiofs 'workspace')
+  --iso <f> --iso2 <f>   attach install / driver CDs
+EOF
+}
+
+main() {
+  case "${1:-}" in
+    build) shift; cmd_build "$@" ;;
+    up) shift; cmd_up "$@" ;;
+    down) shift; cmd_down "$@" ;;
+    ls|list) cmd_ls ;;
+    clean) cmd_clean ;;
+    ""|-h|--help|help) usage ;;
+    *) die "unknown command '$1' (try: lab help)" ;;
+  esac
+}
+
+main "$@"
