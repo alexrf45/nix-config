@@ -9,12 +9,10 @@ qcow2 and installs it to `/var/lib/lab/images/kali.qcow2`.
   ```bash
   KALI_VERSION=2026.3 lab build kali
   ```
+
 - Rebuild over an existing golden image with `FORCE=1 lab build kali`.
 
 ## Making it yours
-
-Boot the base once and set it up — the overlay model means this is the only
-state that carries forward:
 
 ```bash
 lab up setup --image kali --net nat
@@ -23,12 +21,9 @@ lab up setup --image kali --net nat
 # shut down cleanly; kali.qcow2 is now your clean base.
 ```
 
-Every later `lab up --image kali` is a throwaway overlay on top of it.
-
 ## Deep tool profiles
 
-Keep the base lean and pull profiles on demand from the nix-ctf shells inside
-the VM:
+pull profiles on demand from the nix-ctf shells inside the VM:
 
 ```bash
 nix develop ~/projects/nix-ctf#ad     # web | dfir | osint | hunt | full

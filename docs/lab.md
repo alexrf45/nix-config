@@ -45,9 +45,11 @@ lab down htb              # destroy the VM, delete its overlay (golden untouched
 lab clean                 # prune overlays whose domain is gone
 ```
 
-The console opens in `virt-viewer` (SPICE: clipboard + auto-resize via the guest
-agent). `~/labs/<name>` is shared into the guest as the virtiofs tag `workspace`
-— mount it with `mount -t virtiofs workspace /mnt/ws`.
+The console opens fullscreen in `virt-viewer` (`--full-screen --auto-resize=always`),
+so spice-vdagent sets the guest resolution to match the client — leave the guest's own
+display settings alone. `Ctrl+Alt+F` toggles fullscreen; `Ctrl+Alt+G` releases the pointer.
+`~/labs/<name>` is shared into the guest as the virtiofs tag `workspace` — mount it with
+`mount -t virtiofs workspace /mnt/ws`.
 
 ### Tool profiles inside the VM
 
@@ -117,7 +119,12 @@ Overrides: `LAB_IMAGES`, `LAB_ISO`, `LAB_WORKSPACES`, `KALI_VERSION`.
 - **`lab up` can't write the overlay** — confirm you're in the `libvirtd` group
   (`id`); the module adds it, but it takes a fresh login after the first switch.
 - **No console / black SPICE window** — the guest agent isn't up yet; wait, or
-  `virt-viewer --attach lab-<name>`.
+  `virt-viewer --attach --full-screen lab-<name>`.
+- **Desktop frozen after an in-guest resolution change** — the input grab is stuck, not
+  the VM. `xfce4-screensaver` wedges on the RandR event and never drops the keyboard /
+  pointer grab. Recover without a reboot via the guest agent:
+  `virsh qemu-agent-command lab-<name> '{"execute":"guest-exec","arguments":{"path":"/bin/sh","arg":["-c","pkill xfce4-screensaver"]}}'`.
+  Resize from the viewer (fullscreen / auto-resize), not from inside the guest.
 - **Kali checksum mismatch** — a new weekly image rotated in; bump
   `KALI_VERSION` (`lab ls` shows what's installed) and rerun `lab build kali`.
 - **Windows won't see the disk at Setup** — you skipped *Load driver* →

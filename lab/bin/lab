@@ -231,8 +231,9 @@ cmd_up() {
   virsh create "$xml" || { rm -f "$overlay" "$xml"; die "virsh create failed"; }
   rm -f "$xml"
   info "launching viewer"
-  virt-viewer --attach --wait "$domname" >/dev/null 2>&1 &
-  echo "$domname up. Console: virt-viewer --attach $domname   Stop: lab down $name"
+  # fullscreen + auto-resize: vdagent sets the guest mode, so never touch the guest's display dialog
+  virt-viewer --attach --wait --full-screen --auto-resize=always "$domname" >/dev/null 2>&1 &
+  echo "$domname up. Console: virt-viewer --attach --full-screen $domname   Stop: lab down $name"
 }
 
 cmd_down() {
