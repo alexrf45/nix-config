@@ -9,6 +9,7 @@
   desktopX11      = import ./desktop-x11.nix;       # thoth — i3 (X11)
   audio           = import ./audio.nix;
   virtualisation  = import ./virtualisation.nix;
+  lab             = import ./lab.nix;               # libvirt/KVM research VMs + `lab` CLI
   nixSettings     = import ./nix-settings.nix;
   imobile         = import ./imobile.nix;           # iOS-over-USB (libimobiledevice + usbmuxd)
 }

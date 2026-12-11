@@ -159,10 +159,7 @@ in
       client.unfocused        #282828 #282828 #928374 #282828 #282828
       client.urgent           #ea6962 #ea6962 #282828 #ea6962 #ea6962
 
-      # External display: names differ from X11 (HDMI-A-1 vs HDMI-1) — check
-      # `swaymsg -t get_outputs` and uncomment/adjust as needed:
-      # output HDMI-A-1 mode 1920x1080 position 0,0
-      # output eDP-1 position 0,0
+      # Outputs are managed by kanshi (services.kanshi below), not here.
     '';
   };
 
@@ -174,6 +171,28 @@ in
 
   # satty --output-filename won't create the directory itself.
   systemd.user.tmpfiles.rules = ["d %h/media/images 0755 - - -"];
+
+  # Output profiles, applied on hotplug: external-only when docked, laptop panel
+  # otherwise. Sway migrates the disabled output's workspaces to the live one.
+  # A profile matches only when its outputs are exactly the connected set.
+  services.kanshi = {
+    enable = true;
+    settings = [
+      {
+        profile.name = "docked";
+        profile.outputs = [
+          { criteria = "eDP-1"; status = "disable"; }
+          { criteria = "AOP 22CV1Q H3 35110CC293W01"; status = "enable"; position = "0,0"; }
+        ];
+      }
+      {
+        profile.name = "undocked";
+        profile.outputs = [
+          { criteria = "eDP-1"; status = "enable"; position = "0,0"; }
+        ];
+      }
+    ];
+  };
 
   home.packages = with pkgs; [
     wlr-randr # Output management (replaces xrandr)

@@ -1,0 +1,13 @@
+<!-- lab-nat: NAT to the host uplink. Use for the attacker box when it needs
+     internet / a VPN (HTB, client lab) alongside the isolated target subnet. -->
+<network>
+  <name>lab-nat</name>
+  <forward mode="nat"/>
+  <bridge name="virbr-lab1" stp="on" delay="0"/>
+  <domain name="lab.nat"/>
+  <ip address="10.66.1.1" netmask="255.255.255.0">
+    <dhcp>
+      <range start="10.66.1.100" end="10.66.1.199"/>
+    </dhcp>
+  </ip>
+</network>
