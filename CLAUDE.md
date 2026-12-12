@@ -48,7 +48,7 @@ xkb, portals), so it stays imported — see `docs/desktop.md`.
 - **Where a package's version comes from**, in order of preference — promote reluctantly, demote
   eagerly, and note (in one line) what retires each override:
   1. stable `nixpkgs` — the default.
-  2. `pkgs-unstable.<pkg>` — stable is too old, the channel's cadence is fine (`devenv`,
+  2. `pkgs-unstable.<pkg>` — stable is too old, the channel's cadence is fine (`mise`,
      `tailscale`). Moves on `/flake-update`.
   3. a pin on top of unstable (`overlays/unstable-pins.nix`) — the package moves faster than the
      channel. `claude-code` lives here: it ships ~daily, and bumping the whole unstable input to
