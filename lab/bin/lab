@@ -368,12 +368,14 @@ EOF
     --firstboot "$fb" ||
     die "virt-customize failed"
 
+  # libvirt forces the live serial log to 0600 root — recreate it so a stale one can't block us
   local log="$LAB_IMAGES/provision-$image.log"
-  : >"$log"
+  rm -f "$log" 2>/dev/null || true
+  : >"$log" || die "cannot write $log — remove the stale log: sudo rm -f '$log'"
   emit_provision_xml "$domname" "$golden" "$log" >"$work/provision.xml"
 
   info "booting $image for first-boot provisioning — slow (apt + downloads + metasploit)"
-  info "watch progress: tail -f $log   (or: virt-viewer --connect qemu:///system $domname)"
+  info "watch progress: sudo tail -f $log   (or: virt-viewer --connect qemu:///system $domname)"
   virsh create "$work/provision.xml" || die "virsh create failed"
 
   # firstboot ends in `systemctl poweroff`; on_poweroff=destroy drops the
@@ -387,7 +389,16 @@ EOF
       die "provisioning exceeded ${max}s — inspect $log (golden may be half-baked; re-run lab build + provision)"
     fi
   done
-  info "provisioned $image.qcow2 (i3 + SCRT toolkit). Spin one: lab up <name> --image $image --workspace"
+  # The guest powers off on failure too, so trust the marker, not the poweroff.
+  local marker
+  marker="$(virt-cat -a "$golden" /var/log/lab-provision.ok 2>/dev/null || true)"
+  [ -n "$marker" ] ||
+    die "provisioning failed — no success marker in $image.qcow2. Inspect:
+  sudo tail -40 '$log'
+  virt-cat -a '$golden' /var/log/lab-provision.failed
+Then fix and re-run: lab provision $image"
+  info "provisioned $image.qcow2 ($marker)"
+  info "spin one: lab up <name> --image $image --net nat --workspace"
 }
 
 # --- VPN config delivery (host-side 1Password fetch into the workspace) ------

@@ -42,13 +42,23 @@ headless on `lab-nat`, and that first boot layers on
 - the **SCRT security toolkit** from [SCRT](https://github.com/alexrf45/SCRT)
   (`sources/0-base.sh`, `1-tools.sh`, `2-tools.sh`),
 
-then powers the VM off — leaving that the clean, fully-loaded base. Both repos
-are pinned by ref in the `lab` CLI (`VM_BOOTSTRAP_REF`, `SCRT_REF`); override
-either via env for a one-off, and bump `SCRT_REF` after a SCRT release.
+then powers the VM off — leaving that the clean, fully-loaded base. Kali is a
+rolling release, so the first boot `full-upgrade`s the stock image before
+installing anything: a bare `apt-get install` refuses to pull the newer deps
+those packages need. Both repos are pinned by ref in the `lab` CLI
+(`VM_BOOTSTRAP_REF`, `SCRT_REF`); override either via env for a one-off, and
+bump `SCRT_REF` after a SCRT release.
+
+The guest powers off whether it succeeded or not, so `lab provision` judges the
+run by a marker baked into the image rather than by the poweroff. On failure it
+says so and points at `/var/log/lab-provision.failed` (read it with `virt-cat -a
+/var/lib/lab/images/kali.qcow2 …`); for a live post-mortem, `lab up` a throwaway
+overlay and poke at it there.
 
 Provisioning is slow (apt + GitHub release binaries + metasploit); watch it with
-`tail -f /var/lib/lab/images/provision-kali.log`. Re-run `lab build kali &&
-lab provision kali` any time to refresh the base from the latest scripts.
+`sudo tail -f /var/lib/lab/images/provision-kali.log` — libvirt keeps the live
+serial log root-only. Re-run `lab build kali && lab provision kali` any time to
+refresh the base from the latest scripts.
 
 > The stock Kali image ships `kali:kali` with sudo; provisioning keeps that
 > account (passwordless sudo, SCRT's model) and pins i3 as its session. `passwd`
