@@ -29,10 +29,40 @@ After the rebuild that enables `modules/nixos/lab.nix`:
 ```bash
 lab build virtio-iso      # Windows guest drivers (from the nixpkgs virtio-win)
 lab build kali            # fetch + SHA256-verify + import the Kali qemu image
+lab provision kali        # bake i3 + the SCRT toolkit into the golden image
 ```
 
-`lab build kali` installs the golden image to `/var/lib/lab/images/kali.qcow2`.
-Boot it once to set it up the way you like, shut down, and that is your clean base.
+`lab build kali` installs the stock golden image to `/var/lib/lab/images/kali.qcow2`.
+`lab provision kali` then **bakes it once**: it injects a first-boot script
+(`lab/provision/kali-firstboot.sh`) with `virt-customize`, boots the image
+headless on `lab-nat`, and that first boot layers on
+
+- the **i3 desktop + dotfiles** from [vm-bootstrap](https://github.com/alexrf45/vm-bootstrap)
+  (`debian/install.sh`), and
+- the **SCRT security toolkit** from [SCRT](https://github.com/alexrf45/SCRT)
+  (`sources/0-base.sh`, `1-tools.sh`, `2-tools.sh`),
+
+then powers the VM off — leaving that the clean, fully-loaded base. Kali is a
+rolling release, so the first boot `full-upgrade`s the stock image before
+installing anything: a bare `apt-get install` refuses to pull the newer deps
+those packages need. Both repos are pinned by ref in the `lab` CLI
+(`VM_BOOTSTRAP_REF`, `SCRT_REF`); override either via env for a one-off, and
+bump `SCRT_REF` after a SCRT release.
+
+The guest powers off whether it succeeded or not, so `lab provision` judges the
+run by a marker baked into the image rather than by the poweroff. On failure it
+says so and points at `/var/log/lab-provision.failed` (read it with `virt-cat -a
+/var/lib/lab/images/kali.qcow2 …`); for a live post-mortem, `lab up` a throwaway
+overlay and poke at it there.
+
+Provisioning is slow (apt + GitHub release binaries + metasploit); watch it with
+`sudo tail -f /var/lib/lab/images/provision-kali.log` — libvirt keeps the live
+serial log root-only. Re-run `lab build kali && lab provision kali` any time to
+refresh the base from the latest scripts.
+
+> The stock Kali image ships `kali:kali` with sudo; provisioning keeps that
+> account (passwordless sudo, SCRT's model) and pins i3 as its session. `passwd`
+> in-guest if you want a different password.
 
 ## Daily use
 
@@ -51,17 +81,32 @@ display settings alone. `Ctrl+Alt+F` toggles fullscreen; `Ctrl+Alt+G` releases t
 `~/labs/<name>` is shared into the guest as the virtiofs tag `workspace` — mount it with
 `mount -t virtiofs workspace /mnt/ws`.
 
-### Tool profiles inside the VM
+### Tooling inside the VM
 
-The VMs stay lean on purpose. Pull a deep tool set on demand from the existing
-`nix-ctf` dev shells, *inside* the guest:
+The provisioned Kali image carries the full **SCRT** toolkit baked in (recon,
+web, AD, pivoting, priv-esc, OSINT — see the SCRT `sources/` scripts), plus i3
+and the dotfiles. Nothing security-related lives on the host; it is all in the
+throwaway guest. Need something SCRT doesn't bake? Install it in the running
+VM (`sudo apt install …`, `pipx`, a release binary) — it lives on the ephemeral
+overlay and vanishes on `lab down`, so the golden image stays clean.
+
+### VPN for lab / engagement traffic
+
+VPN runs **inside the guest** (OpenVPN is installed by the bootstrap). The
+`.ovpn` is delivered through the shared workspace so no credential or 1Password
+binary ever enters the VM — the host, where 1Password is already unlocked,
+fetches it:
 
 ```bash
-nix develop ~/projects/nix-ctf#ad      # or web, dfir, osint, hunt, full
+lab vpn htb htb_vpn                 # host: op document get htb_vpn -> ~/labs/htb/vpn/htb_vpn.ovpn
+lab up htb --image kali --net nat --workspace
+# then inside the guest:
+ws                                 # mount the virtiofs workspace at /mnt/ws
+sudo openvpn --config /mnt/ws/vpn/htb_vpn.ovpn
 ```
 
-This is the point of the split: isolation + desktop from the VM, tool profiles
-from nix-ctf shells — no security arsenal on the host.
+`lab vpn` defaults to the `Security` vault (`--vault` to change). The `ws`
+helper is baked into the image (`/etc/profile.d/lab-workspace.sh`).
 
 ## The NixOS attacker VM
 

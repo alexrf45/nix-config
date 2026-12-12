@@ -12,19 +12,16 @@ qcow2 and installs it to `/var/lib/lab/images/kali.qcow2`.
 
 - Rebuild over an existing golden image with `FORCE=1 lab build kali`.
 
-## Making it yours
+## Baking i3 + the SCRT toolkit
+
+After `lab build kali`, run `lab provision kali` to layer the i3 desktop
+(vm-bootstrap) and the SCRT security toolkit onto the golden image in one
+automated first boot — see `docs/lab.md` ("First-time setup"). The result is
+the clean, fully-loaded base every `lab up` overlays.
 
 ```bash
-lab up setup --image kali --net nat
-# inside: apt update && apt full-upgrade; add tools, dotfiles, VPN configs;
-# default creds are kali/kali — change them.
-# shut down cleanly; kali.qcow2 is now your clean base.
+lab build kali && lab provision kali
 ```
 
-## Deep tool profiles
-
-pull profiles on demand from the nix-ctf shells inside the VM:
-
-```bash
-nix develop ~/projects/nix-ctf#ad     # web | dfir | osint | hunt | full
-```
+Anything SCRT doesn't bake, add in the running VM (`apt`, `pipx`, a release
+binary) — it lives on the ephemeral overlay and vanishes on `lab down`.

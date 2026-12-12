@@ -7,6 +7,7 @@
       libvirt # virsh
       qemu # qemu-img
       virt-viewer
+      guestfs-tools # virt-customize — bakes i3 + SCRT into the golden image
       p7zip # Kali .7z image
       xorriso # virtio-win ISO
       quickemu # Windows install media (quickget)
@@ -20,6 +21,10 @@
     runtimeEnv = {
       LIBVIRT_DEFAULT_URI = "qemu:///system";
       VIRTIO_WIN = "${pkgs.virtio-win}";
+      LAB_PROVISION_DIR = "${../../lab/provision}";
+      # NixOS ships the libguestfs appliance separately and can't build one at
+      # runtime; virt-customize needs this to find it, else guestfs_launch fails.
+      LIBGUESTFS_PATH = "${pkgs.libguestfs-appliance}";
     };
     text = builtins.readFile ../../lab/bin/lab;
   };
@@ -34,6 +39,12 @@ in {
     qemu = {
       swtpm.enable = true;
       vhostUserPackages = [pkgs.virtiofsd];
+      # qemu runs as root, so libvirt's chown-on-start gains nothing and its
+      # restore leaves the golden images root:root (unwritable by the user).
+      verbatimConfig = ''
+        namespaces = []
+        dynamic_ownership = 0
+      '';
     };
   };
   programs.virt-manager.enable = true;

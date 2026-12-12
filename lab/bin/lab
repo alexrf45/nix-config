@@ -19,6 +19,14 @@ LAB_WORKSPACES="${LAB_WORKSPACES:-$HOME/labs}"
 KALI_VERSION="${KALI_VERSION:-2026.3}"
 KALI_MIRROR="${KALI_MIRROR:-https://cdimage.kali.org}"
 
+# `lab provision` sources — i3 desktop (vm-bootstrap) + SCRT toolkit, pinned by
+# ref. Override via env; bump the SCRT pin after a SCRT release.
+VM_BOOTSTRAP_REPO="${VM_BOOTSTRAP_REPO:-https://github.com/alexrf45/vm-bootstrap.git}"
+VM_BOOTSTRAP_REF="${VM_BOOTSTRAP_REF:-main}"
+SCRT_REPO="${SCRT_REPO:-https://github.com/alexrf45/SCRT.git}"
+SCRT_REF="${SCRT_REF:-5fafa3f66a5107d7b5bdf110ea901051974eaf6f}" # SCRT v4.3.0
+LAB_PROVISION_DIR="${LAB_PROVISION_DIR:-}" # set by the Nix wrapper; repo-relative fallback below
+
 # scratch dir for image builds; cleaned up on exit, die paths included
 work=""
 trap 'if [ -n "$work" ]; then rm -rf "$work"; fi' EXIT
@@ -71,7 +79,8 @@ build_kali() {
 
   info "installing golden image -> $golden"
   qemu-img convert -O qcow2 "$src" "$golden"
-  info "kali golden ready. Snapshot it clean after first boot:  lab up kali --image kali"
+  chmod 664 "$golden" 2>/dev/null || true # group-writable so provisioning can edit it
+  info "kali golden ready. Bake i3 + SCRT into it next:  lab provision kali"
 }
 
 build_virtio_iso() {
@@ -173,6 +182,7 @@ emit_domain_xml() {
     <input type='tablet' bus='usb'/>
     <graphics type='spice' autoport='yes'><listen type='address'/><image compression='off'/></graphics>
     <video><model type='qxl'/></video>
+    <sound model='ich9'/>
     <redirdev bus='usb' type='spicevmc'/>
     <memballoon model='virtio'/>
     <rng model='virtio'><backend model='random'>/dev/urandom</backend></rng>
@@ -292,13 +302,142 @@ cmd_build() {
   esac
 }
 
+# --- provisioning (bake i3 + SCRT into a golden image) ----------------------
+
+emit_provision_xml() {
+  local domname="$1" disk="$2" log="$3"
+  cat <<EOF
+<domain type='kvm'>
+  <name>$domname</name>
+  <memory unit='KiB'>4194304</memory>
+  <vcpu>2</vcpu>
+  <os><type arch='x86_64' machine='q35'>hvm</type><boot dev='hd'/></os>
+  <features><acpi/><apic/></features>
+  <cpu mode='host-passthrough' check='none' migratable='off'/>
+  <on_poweroff>destroy</on_poweroff>
+  <on_reboot>restart</on_reboot>
+  <on_crash>destroy</on_crash>
+  <devices>
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='qcow2' discard='unmap'/>
+      <source file='$disk'/><target dev='vda' bus='virtio'/>
+    </disk>
+    <interface type='network'><source network='lab-nat'/><model type='virtio'/></interface>
+    <serial type='file'><source path='$log'/><target port='0'/></serial>
+    <console type='file'><source path='$log'/><target type='serial' port='0'/></console>
+    <channel type='unix'><target type='virtio' name='org.qemu.guest_agent.0'/></channel>
+    <graphics type='vnc' port='-1' listen='127.0.0.1'/>
+    <video><model type='qxl'/></video>
+    <memballoon model='virtio'/>
+    <rng model='virtio'><backend model='random'>/dev/urandom</backend></rng>
+  </devices>
+</domain>
+EOF
+}
+
+cmd_provision() {
+  need_dirs
+  local image="${1:-kali}"
+  local golden="$LAB_IMAGES/$image.qcow2"
+  [ -e "$golden" ] || die "golden image $golden not found — run: lab build $image"
+  [ -w "$golden" ] ||
+    die "$golden is not writable by you — fix once:
+  sudo chown root:libvirtd '$golden' && sudo chmod 664 '$golden'"
+
+  local prov_dir="$LAB_PROVISION_DIR"
+  [ -n "$prov_dir" ] || prov_dir="$(cd "$(dirname "$0")/../provision" 2>/dev/null && pwd || true)"
+  local fb="$prov_dir/$image-firstboot.sh"
+  [ -e "$fb" ] || die "no firstboot script for '$image' ($fb)"
+  command -v virt-customize >/dev/null 2>&1 || die "virt-customize not found (guestfs-tools)"
+
+  local domname="lab-provision-$image"
+  virsh dominfo "$domname" >/dev/null 2>&1 &&
+    die "$domname already running — wait, or: virsh destroy $domname"
+
+  work="$(mktemp -d "${TMPDIR:-/tmp}/lab-prov.XXXXXX")"
+  cat >"$work/lab-provision.env" <<EOF
+LAB_USER=${LAB_GUEST_USER:-kali}
+VM_BOOTSTRAP_REPO=$VM_BOOTSTRAP_REPO
+VM_BOOTSTRAP_REF=$VM_BOOTSTRAP_REF
+SCRT_REPO=$SCRT_REPO
+SCRT_REF=$SCRT_REF
+EOF
+
+  info "injecting provisioning into $image.qcow2 (vm-bootstrap@$VM_BOOTSTRAP_REF, SCRT@${SCRT_REF:0:7})"
+  virt-customize -a "$golden" \
+    --copy-in "$work/lab-provision.env:/etc" \
+    --firstboot "$fb" ||
+    die "virt-customize failed"
+
+  # libvirt forces the live serial log to 0600 root — recreate it so a stale one can't block us
+  local log="$LAB_IMAGES/provision-$image.log"
+  rm -f "$log" 2>/dev/null || true
+  : >"$log" || die "cannot write $log — remove the stale log: sudo rm -f '$log'"
+  emit_provision_xml "$domname" "$golden" "$log" >"$work/provision.xml"
+
+  info "booting $image for first-boot provisioning — slow (apt + downloads + metasploit)"
+  info "watch progress: sudo tail -f $log   (or: virt-viewer --connect qemu:///system $domname)"
+  virsh create "$work/provision.xml" || die "virsh create failed"
+
+  # firstboot ends in `systemctl poweroff`; on_poweroff=destroy drops the
+  # transient domain, so wait for it to disappear (capped).
+  local waited=0 max=7200
+  while virsh domstate "$domname" >/dev/null 2>&1; do
+    sleep 10
+    waited=$((waited + 10))
+    if [ "$waited" -ge "$max" ]; then
+      virsh destroy "$domname" >/dev/null 2>&1 || true
+      die "provisioning exceeded ${max}s — inspect $log (golden may be half-baked; re-run lab build + provision)"
+    fi
+  done
+  # The guest powers off on failure too, so trust the marker, not the poweroff.
+  local marker
+  marker="$(virt-cat -a "$golden" /var/log/lab-provision.ok 2>/dev/null || true)"
+  [ -n "$marker" ] ||
+    die "provisioning failed — no success marker in $image.qcow2. Inspect:
+  sudo tail -40 '$log'
+  virt-cat -a '$golden' /var/log/lab-provision.failed
+Then fix and re-run: lab provision $image"
+  info "provisioned $image.qcow2 ($marker)"
+  info "spin one: lab up <name> --image $image --net nat --workspace"
+}
+
+# --- VPN config delivery (host-side 1Password fetch into the workspace) ------
+
+cmd_vpn() {
+  local name="${1:-}" doc="${2:-}"
+  [ -n "$name" ] && [ -n "$doc" ] || die "usage: lab vpn <name> <1password-document> [--vault <vault>]"
+  shift 2
+  local vault="Security"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --vault) vault="$2"; shift 2 ;;
+      *) die "unknown option '$1'" ;;
+    esac
+  done
+  command -v op >/dev/null 2>&1 || die "op (1Password CLI) not on PATH — run on the host, app unlocked"
+  local dir="$LAB_WORKSPACES/$name/vpn"
+  mkdir -p "$dir"
+  local out="$dir/$doc.ovpn"
+  info "fetching 1Password document '$doc' (vault $vault) -> $out"
+  op document get "$doc" --vault "$vault" >"$out" || {
+    rm -f "$out"
+    die "op document get failed — is 1Password unlocked?"
+  }
+  chmod 600 "$out"
+  echo "VPN config at $out"
+  echo "In the guest (workspace shared):  ws && sudo openvpn --config /mnt/ws/vpn/$doc.ovpn"
+}
+
 usage() {
   cat <<'EOF'
 lab — ephemeral security-research VMs on libvirt/KVM
 
   lab build kali|windows|virtio-iso   build a golden image / driver ISO
+  lab provision [kali]                bake i3 (vm-bootstrap) + SCRT toolkit into the golden
   lab up <name> --image <img> [opts]  spin a throwaway overlay + transient VM
   lab down <name>                     destroy the VM and its overlay
+  lab vpn <name> <op-doc> [--vault V] fetch an .ovpn from 1Password into ~/labs/<name>/vpn/
   lab ls                              list running lab VMs and golden images
   lab clean                           prune overlays with no live domain
 
@@ -309,14 +448,21 @@ up options:
   --uefi  --tpm       OVMF firmware / emulated TPM 2.0 (auto for win*)
   --workspace         share ~/labs/<name> into the guest (virtiofs 'workspace')
   --iso <f> --iso2 <f>   attach install / driver CDs
+
+Typical Kali flow:
+  lab build kali && lab provision kali
+  lab up htb --image kali --net nat --workspace
+  lab vpn htb htb_vpn        # then in-guest: ws && sudo openvpn --config /mnt/ws/vpn/htb_vpn.ovpn
 EOF
 }
 
 main() {
   case "${1:-}" in
     build) shift; cmd_build "$@" ;;
+    provision) shift; cmd_provision "$@" ;;
     up) shift; cmd_up "$@" ;;
     down) shift; cmd_down "$@" ;;
+    vpn) shift; cmd_vpn "$@" ;;
     ls|list) cmd_ls ;;
     clean) cmd_clean ;;
     ""|-h|--help|help) usage ;;
