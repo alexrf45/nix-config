@@ -20,9 +20,10 @@ KALI_VERSION="${KALI_VERSION:-2026.3}"
 KALI_MIRROR="${KALI_MIRROR:-https://cdimage.kali.org}"
 
 # `lab provision` sources — i3 desktop (vm-bootstrap) + SCRT toolkit, pinned by
-# ref. Override via env; bump the SCRT pin after a SCRT release.
+# ref (vm-bootstrap pinned to the PR #1 merge). Override via env; bump either
+# pin after an upstream release.
 VM_BOOTSTRAP_REPO="${VM_BOOTSTRAP_REPO:-https://github.com/alexrf45/vm-bootstrap.git}"
-VM_BOOTSTRAP_REF="${VM_BOOTSTRAP_REF:-main}"
+VM_BOOTSTRAP_REF="${VM_BOOTSTRAP_REF:-6a383c19530944609f207718eea489c5b580843e}"
 SCRT_REPO="${SCRT_REPO:-https://github.com/alexrf45/SCRT.git}"
 SCRT_REF="${SCRT_REF:-5fafa3f66a5107d7b5bdf110ea901051974eaf6f}" # SCRT v4.3.0
 LAB_PROVISION_DIR="${LAB_PROVISION_DIR:-}" # set by the Nix wrapper; repo-relative fallback below
