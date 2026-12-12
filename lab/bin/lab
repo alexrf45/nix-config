@@ -79,7 +79,8 @@ build_kali() {
 
   info "installing golden image -> $golden"
   qemu-img convert -O qcow2 "$src" "$golden"
-  info "kali golden ready. Snapshot it clean after first boot:  lab up kali --image kali"
+  chmod 664 "$golden" 2>/dev/null || true # group-writable so provisioning can edit it
+  info "kali golden ready. Bake i3 + SCRT into it next:  lab provision kali"
 }
 
 build_virtio_iso() {
@@ -336,6 +337,9 @@ cmd_provision() {
   local image="${1:-kali}"
   local golden="$LAB_IMAGES/$image.qcow2"
   [ -e "$golden" ] || die "golden image $golden not found — run: lab build $image"
+  [ -w "$golden" ] ||
+    die "$golden is not writable by you — fix once:
+  sudo chown root:libvirtd '$golden' && sudo chmod 664 '$golden'"
 
   local prov_dir="$LAB_PROVISION_DIR"
   [ -n "$prov_dir" ] || prov_dir="$(cd "$(dirname "$0")/../provision" 2>/dev/null && pwd || true)"

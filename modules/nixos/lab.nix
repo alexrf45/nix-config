@@ -22,6 +22,9 @@
       LIBVIRT_DEFAULT_URI = "qemu:///system";
       VIRTIO_WIN = "${pkgs.virtio-win}";
       LAB_PROVISION_DIR = "${../../lab/provision}";
+      # NixOS ships the libguestfs appliance separately and can't build one at
+      # runtime; virt-customize needs this to find it, else guestfs_launch fails.
+      LIBGUESTFS_PATH = "${pkgs.libguestfs-appliance}";
     };
     text = builtins.readFile ../../lab/bin/lab;
   };
