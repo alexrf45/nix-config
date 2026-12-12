@@ -78,8 +78,10 @@ lab clean                 # prune overlays whose domain is gone
 The console opens fullscreen in `virt-viewer` (`--full-screen --auto-resize=always`),
 so spice-vdagent sets the guest resolution to match the client — leave the guest's own
 display settings alone. `Ctrl+Alt+F` toggles fullscreen; `Ctrl+Alt+G` releases the pointer.
-`~/labs/<name>` is shared into the guest as the virtiofs tag `workspace` — mount it with
-`mount -t virtiofs workspace /mnt/ws`.
+`~/labs/<name>` is shared into the guest as the virtiofs tag `workspace` and mounts
+itself at `/mnt/ws` on boot (an `/etc/fstab` entry baked in by `lab provision`). The
+workspace is named after `lab up <name>`, **not** the image — `lab up htb --image kali`
+shares `~/labs/htb`.
 
 ### Tooling inside the VM
 
@@ -98,15 +100,17 @@ binary ever enters the VM — the host, where 1Password is already unlocked,
 fetches it:
 
 ```bash
-lab vpn htb htb_vpn                 # host: op document get htb_vpn -> ~/labs/htb/vpn/htb_vpn.ovpn
 lab up htb --image kali --net nat --workspace
-# then inside the guest:
-ws                                 # mount the virtiofs workspace at /mnt/ws
+lab vpn htb htb_vpn                 # host: op document get htb_vpn -> ~/labs/htb/vpn/htb_vpn.ovpn
+# then inside the guest (/mnt/ws is already mounted):
 sudo openvpn --config /mnt/ws/vpn/htb_vpn.ovpn
 ```
 
-`lab vpn` defaults to the `Security` vault (`--vault` to change). The `ws`
-helper is baked into the image (`/etc/profile.d/lab-workspace.sh`).
+Either order works — the passthrough is live, so a config fetched after the VM is up
+shows up in `/mnt/ws` immediately. `lab vpn` defaults to the `Security` vault
+(`--vault` to change). `ws` re-mounts the share by hand if you ever unmount it; it is
+baked in at `/etc/profile.d/lab-workspace.sh` and sourced from the interactive rc files
+as well, since an i3 terminal is not a login shell.
 
 ## The NixOS attacker VM
 
@@ -170,6 +174,10 @@ Overrides: `LAB_IMAGES`, `LAB_ISO`, `LAB_WORKSPACES`, `KALI_VERSION`.
   pointer grab. Recover without a reboot via the guest agent:
   `virsh qemu-agent-command lab-<name> '{"execute":"guest-exec","arguments":{"path":"/bin/sh","arg":["-c","pkill xfce4-screensaver"]}}'`.
   Resize from the viewer (fullscreen / auto-resize), not from inside the guest.
+- **`/mnt/ws` empty, or `ws: command not found`** — a golden baked before the
+  fstab entry (goldens from 2026-12-12 or earlier). Mount it by hand with
+  `sudo mount -t virtiofs workspace /mnt/ws`, or re-run `lab provision kali`.
+  Check the share reached the domain first: `virsh dumpxml lab-<name> | grep -A3 filesystem`.
 - **Kali checksum mismatch** — a new weekly image rotated in; bump
   `KALI_VERSION` (`lab ls` shows what's installed) and rerun `lab build kali`.
 - **Windows won't see the disk at Setup** — you skipped *Load driver* →
