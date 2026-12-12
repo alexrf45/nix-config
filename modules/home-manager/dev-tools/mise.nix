@@ -1,5 +1,5 @@
 {pkgs-unstable, ...}: {
-  # mise — portable per-project tools/env/tasks via mise.toml; devenv stays for system libs/services.
+  # mise — portable per-project tools/env/tasks via mise.toml.
   programs.mise = {
     enable = true;
     package = pkgs-unstable.mise; # stable is pre-2026.8; retire once stable catches up

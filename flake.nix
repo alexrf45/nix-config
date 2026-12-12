@@ -5,12 +5,10 @@
     substituters = [
       "https://cache.nixos.org"
       "https://nix-community.cachix.org"
-      "https://devenv.cachix.org"
     ];
     trusted-public-keys = [
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-      "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
     ];
   };
 
@@ -61,21 +59,6 @@
   in
   {
     formatter.${system} = nixpkgs.legacyPackages.${system}.alejandra;
-
-    # -------------------------------------------------------------------------
-    # Project templates — bootstrap a new project with:
-    #   nix flake init -t /path/to/nix-config#python
-    # -------------------------------------------------------------------------
-    templates = {
-      python = {
-        path        = ./templates/python;
-        description = "Python devenv: APIs, scraping, data analysis + Docker";
-      };
-      mkdocs = {
-        path        = ./templates/mkdocs;
-        description = "MkDocs documentation site for Cloudflare Pages";
-      };
-    };
 
     overlays = import ./overlays { inherit inputs; };
 

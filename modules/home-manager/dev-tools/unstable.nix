@@ -2,11 +2,9 @@
 {
   home.packages = [
     pkgs-unstable.claude-code
-    pkgs-unstable.devenv
   ];
 
-  # direnv — auto-activates .envrc on cd; nix-direnv adds `use flake` and
-  # `use devenv` support (nix-direnv 3.0+ supports devenv natively).
+  # direnv — auto-activates .envrc on cd; nix-direnv adds `use flake` support.
   programs.direnv = {
     enable = true;
     enableBashIntegration = true;
