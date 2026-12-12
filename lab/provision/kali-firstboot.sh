@@ -64,13 +64,25 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get -y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef full-upgrade
 
-log "i3 desktop + dev base (vm-bootstrap @ ${VM_BOOTSTRAP_REF})"
+# Both repos are fetched up front: vm-bootstrap takes the shell config
+# (resources/zsh, starship, tmux) out of the SCRT checkout via SCRT_DIR.
+log "fetching vm-bootstrap @ ${VM_BOOTSTRAP_REF} + SCRT @ ${SCRT_REF}"
+run_as_user "
+  set -e
+  rm -rf ~/.lab-bootstrap/vm-bootstrap ~/.lab-bootstrap/scrt ~/.tools
+  git clone --depth 1 --branch '${VM_BOOTSTRAP_REF}' '${VM_BOOTSTRAP_REPO}' ~/.lab-bootstrap/vm-bootstrap \
+    || git clone '${VM_BOOTSTRAP_REPO}' ~/.lab-bootstrap/vm-bootstrap
+  git clone --depth 1 --branch '${SCRT_REF}' '${SCRT_REPO}' ~/.lab-bootstrap/scrt \
+    || git clone '${SCRT_REPO}' ~/.lab-bootstrap/scrt
+  cd ~/.lab-bootstrap/scrt
+  git checkout '${SCRT_REF}' 2>/dev/null || true
+"
+
+log "i3 desktop + dev base (vm-bootstrap @ ${VM_BOOTSTRAP_REF}, shell from SCRT)"
 run_as_user "
   set -e
   export DEBIAN_FRONTEND=noninteractive
-  rm -rf ~/.lab-bootstrap/vm-bootstrap
-  git clone --depth 1 --branch '${VM_BOOTSTRAP_REF}' '${VM_BOOTSTRAP_REPO}' ~/.lab-bootstrap/vm-bootstrap \
-    || git clone '${VM_BOOTSTRAP_REPO}' ~/.lab-bootstrap/vm-bootstrap
+  export SCRT_DIR=\$HOME/.lab-bootstrap/scrt
   cd ~/.lab-bootstrap/vm-bootstrap/debian
   git checkout '${VM_BOOTSTRAP_REF}' 2>/dev/null || true
   bash ./install.sh
@@ -80,11 +92,7 @@ log "SCRT security toolkit (@ ${SCRT_REF})"
 run_as_user "
   set -e
   export DEBIAN_FRONTEND=noninteractive
-  rm -rf ~/.lab-bootstrap/scrt ~/.tools
-  git clone --depth 1 --branch '${SCRT_REF}' '${SCRT_REPO}' ~/.lab-bootstrap/scrt \
-    || git clone '${SCRT_REPO}' ~/.lab-bootstrap/scrt
   cd ~/.lab-bootstrap/scrt
-  git checkout '${SCRT_REF}' 2>/dev/null || true
   chmod +x sources/*.sh
   ./sources/0-base.sh
   ./sources/1-tools.sh

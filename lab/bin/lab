@@ -182,6 +182,7 @@ emit_domain_xml() {
     <input type='tablet' bus='usb'/>
     <graphics type='spice' autoport='yes'><listen type='address'/><image compression='off'/></graphics>
     <video><model type='qxl'/></video>
+    <sound model='ich9'/>
     <redirdev bus='usb' type='spicevmc'/>
     <memballoon model='virtio'/>
     <rng model='virtio'><backend model='random'>/dev/urandom</backend></rng>

@@ -39,6 +39,12 @@ in {
     qemu = {
       swtpm.enable = true;
       vhostUserPackages = [pkgs.virtiofsd];
+      # qemu runs as root, so libvirt's chown-on-start gains nothing and its
+      # restore leaves the golden images root:root (unwritable by the user).
+      verbatimConfig = ''
+        namespaces = []
+        dynamic_ownership = 0
+      '';
     };
   };
   programs.virt-manager.enable = true;
