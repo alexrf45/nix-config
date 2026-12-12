@@ -7,6 +7,7 @@
       libvirt # virsh
       qemu # qemu-img
       virt-viewer
+      guestfs-tools # virt-customize — bakes i3 + SCRT into the golden image
       p7zip # Kali .7z image
       xorriso # virtio-win ISO
       quickemu # Windows install media (quickget)
@@ -20,6 +21,7 @@
     runtimeEnv = {
       LIBVIRT_DEFAULT_URI = "qemu:///system";
       VIRTIO_WIN = "${pkgs.virtio-win}";
+      LAB_PROVISION_DIR = "${../../lab/provision}";
     };
     text = builtins.readFile ../../lab/bin/lab;
   };
