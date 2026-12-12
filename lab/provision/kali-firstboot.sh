@@ -115,12 +115,25 @@ log "guest integration services"
 systemctl enable qemu-guest-agent 2>/dev/null || true
 systemctl enable spice-vdagentd 2>/dev/null || true
 
-# Mount helper for the virtiofs --workspace share (lab shares ~/labs/<name>).
+# The virtiofs --workspace share (lab shares ~/labs/<name>) mounts itself at
+# boot; nofail keeps a VM started without --workspace bootable.
+log "wiring the virtiofs workspace share into fstab"
+install -d -m0755 /mnt/ws
+grep -q '^workspace[[:space:]]' /etc/fstab ||
+  printf 'workspace\t/mnt/ws\tvirtiofs\tnofail\t0\t0\n' >>/etc/fstab
+
+# `ws` remains as a manual fallback, sourced from the interactive rc files too:
+# profile.d is login-shell-only and an i3 terminal is not a login shell.
 install -d -m0755 /etc/profile.d
 cat >/etc/profile.d/lab-workspace.sh <<'EOF'
 # `ws` — mount the lab virtiofs workspace share at /mnt/ws
 ws() { sudo mkdir -p /mnt/ws && sudo mount -t virtiofs workspace /mnt/ws && cd /mnt/ws || return; }
 EOF
+for rc in /etc/zsh/zshrc /etc/bash.bashrc; do
+  [ -f "$rc" ] || continue
+  grep -q lab-workspace.sh "$rc" ||
+    printf '\n. /etc/profile.d/lab-workspace.sh\n' >>"$rc"
+done
 
 log "provisioning complete — powering off to seal the golden image"
 printf 'provisioned %s vm-bootstrap=%s scrt=%s\n' \
