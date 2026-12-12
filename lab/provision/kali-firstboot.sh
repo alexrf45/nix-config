@@ -9,6 +9,12 @@
 # use sudo, which that user gets passwordless for the duration (SCRT's model).
 set -euo pipefail
 
+# Mirror all output to the serial port so the host can tail the progress log
+# (Kali's own console is graphical; nothing else reaches ttyS0 on its own).
+if [ -w /dev/ttyS0 ]; then
+  exec > >(tee /dev/ttyS0) 2>&1
+fi
+
 # shellcheck disable=SC1091
 [ -f /etc/lab-provision.env ] && . /etc/lab-provision.env
 

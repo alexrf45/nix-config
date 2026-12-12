@@ -325,6 +325,8 @@ emit_provision_xml() {
     <serial type='file'><source path='$log'/><target port='0'/></serial>
     <console type='file'><source path='$log'/><target type='serial' port='0'/></console>
     <channel type='unix'><target type='virtio' name='org.qemu.guest_agent.0'/></channel>
+    <graphics type='vnc' port='-1' listen='127.0.0.1'/>
+    <video><model type='qxl'/></video>
     <memballoon model='virtio'/>
     <rng model='virtio'><backend model='random'>/dev/urandom</backend></rng>
   </devices>
@@ -370,8 +372,8 @@ EOF
   : >"$log"
   emit_provision_xml "$domname" "$golden" "$log" >"$work/provision.xml"
 
-  info "booting $image headless for first-boot provisioning — slow (apt + downloads + metasploit)"
-  info "watch progress: tail -f $log"
+  info "booting $image for first-boot provisioning — slow (apt + downloads + metasploit)"
+  info "watch progress: tail -f $log   (or: virt-viewer --connect qemu:///system $domname)"
   virsh create "$work/provision.xml" || die "virsh create failed"
 
   # firstboot ends in `systemctl poweroff`; on_poweroff=destroy drops the
