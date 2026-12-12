@@ -1,70 +1,145 @@
 # Session summary — 2026-12-12
 
-**Topic:** Remove the devenv/templates layer; add automated i3 + SCRT provisioning to the Kali lab VM, with in-guest VPN delivery.
-**Branches/PRs:**
-- `chore/remove-dev-environments` → **PR #75** (nix-config) — open
-- `feat/lab-kali-provision` → **PR #76** (nix-config) — open
-- `feat/debian-kvm-lab` → **PR #1** (alexrf45/vm-bootstrap) — open
-**Outcome:** All three PRs open and verified by build/shellcheck. `lab provision kali` debugged to the point where virt-customize succeeds and the Kali guest boots cleanly; **the full end-to-end bake has not yet completed** — resume by running it (see below).
+**Topic:** Take the Kali lab-VM provisioning flow from "builds but never baked
+end to end" to a fully working, repeatable golden image: i3 + SCRT toolkit, SCRT
+shell, a tuned VM desktop, and a preconfigured Firefox — then verify a real VM
+(VPN, FoxyProxy, bookmarks) live.
 
-## What prompted this
-1. Remove the "development environments" config (devenv).
-2. Automate the old manual flow of "install an OS in a VM, then run my bootstrap scripts inside it" so a research VM is ready fast — integrating the [vm-bootstrap](https://github.com/alexrf45/vm-bootstrap) scripts, keeping the virtiofs workspace, and routing lab traffic through VPN.
+**Repos / branches:**
+- `nix-config` `feat/lab-kali-provision` → **PR #76** (open)
+- `nix-config` `chore/remove-dev-environments` → **PR #75** (open, untouched this session)
+- `vm-bootstrap` `feat/debian-kvm-lab` → **PR #1** (open)
 
-Key decisions reached during the session (after several pivots):
-- **Base = Kali** (not Debian) — SCRT's install scripts assume kali-rolling, so they run unmodified; avoids a brittle Debian port. Extends the existing `lab build kali` path.
-- **Tooling = [SCRT](https://github.com/alexrf45/SCRT) scripts**, fetched pinned at bake time (SCRT stays the single source of truth for the arsenal). i3 desktop comes from vm-bootstrap. nix-config vendors neither.
-- **Full SCRT list baked** into the golden image.
-- **VPN in-guest** (OpenVPN), config delivered via the shared workspace from host 1Password — no `op`/credential in the VM.
-- **Removal scope = devenv + templates only**; keep `dev-tools/` and `mise`.
+**Outcome:** The golden bakes cleanly and is verified. In a live guest the user
+confirmed: VPN up (starship `VPN:` indicator), FoxyProxy auto-installed with the
+three lab proxies, the pentest bookmarks bar, 1920×1080, a snappy desktop. Bake
+#7 rolled every change below into the sealed image. Both branches are
+merge-ready; nothing is left half-applied.
 
-## What changed
+## How it went
 
-### PR #75 — remove devenv + templates (branch `chore/remove-dev-environments`, commit 03681d0)
-- Deleted `templates/python/`, `templates/mkdocs/`, the flake `templates` output, `docs/python-devenv.md`, and the `pydev()` helper in `modules/home-manager/bash.nix`.
-- Removed `devenv.cachix.org` substituter+key from `flake.nix` and `modules/nixos/nix-settings.nix`; removed `pkgs-unstable.devenv` from `modules/home-manager/dev-tools/unstable.nix`.
-- Refreshed stale `devenv` refs in `CLAUDE.md` (example → `mise`) and `dev-tools/mise.nix`.
-- Left the 2026-07 archive + session-summary docs as point-in-time history.
+The previous session left `lab provision kali` injecting + booting but never
+completing a full bake. Tonight's first real bake failed four times, each a
+third-party installer assuming a Debian/Ubuntu **codename** on `kali-rolling`,
+plus a base-image staleness problem — all fixed — after which the scope grew
+into shell/desktop/browser polish the user asked for.
 
-### PR #76 — Kali provisioning (branch `feat/lab-kali-provision`, commits 9a63044, 2181b3c, 23c4f81)
-- `lab/bin/lab`: new `cmd_provision` (inject firstboot via `virt-customize` → boot golden headless on `lab-nat` → wait for poweroff) + `emit_provision_xml`; new `cmd_vpn` (host `op document get` → `~/labs/<name>/vpn/<doc>.ovpn`). Pinned refs `VM_BOOTSTRAP_REF` (default `main`), `SCRT_REF=5fafa3f…` (v4.3.0). `build_kali` now `chmod 664` the golden; provision pre-checks writability.
-- `lab/provision/kali-firstboot.sh` (new): runs once as root on first boot — sets passwordless sudo for the lab user, clones+runs vm-bootstrap `debian/install.sh` and SCRT `sources/{0-base,1-tools,2-tools}.sh` as the user, pins i3 session via AccountsService, bakes a `ws` virtiofs-mount helper, then `systemctl poweroff`. Tees output to `/dev/ttyS0` for host-visible progress.
-- `modules/nixos/lab.nix`: added `guestfs-tools` to the CLI `runtimeInputs`; exported `LAB_PROVISION_DIR` and **`LIBGUESTFS_PATH=${libguestfs-appliance}`**.
-- Docs: rewrote `docs/lab.md`, `lab/README.md`, `lab/kali/README.md` for the Kali+i3+SCRT+vpn flow; dropped retired `nix-ctf` references (the nixos-attacker section still references nix-ctf — left as a separate guest, out of scope).
+### Getting the bake to complete (vm-bootstrap `debian/install.sh`)
 
-### vm-bootstrap PR #1 (branch `feat/debian-kvm-lab`, commit ef6f455) — `debian/install.sh`
-- Dropped `open-vm-tools` → `qemu-guest-agent` + `spice-vdagent` (KVM).
-- Made fully non-interactive (`apt-get -y`, `rustup -y`, `unzip -o`, `fc-cache -f`); wrapped the loose font download in a function.
-- Dropped the 1Password CLI and lazygit (research box).
-- Enabled the `alexrf45/dotfiles` `.cfg` checkout (was commented out); `TARGET_USER` now derived from the invoking user (works as `kali`).
-- Enable lightdm without starting it (headless provisioning); removed dead `kube_install`; codename-aware HashiCorp apt line; fixed greeter bg path (`skull.jpg` → `/usr/share/pixmaps/nice.jpg`).
+- **`paprefs`** depends on `pulseaudio-module-gsettings`, which conflicts with
+  `pipewire-pulse` (a hard dep of `kali-desktop-xfce`) — unsatisfiable, aborted
+  the whole `apt install`. Dropped. (`bfe6933`)
+- **Base staleness:** the stock image lagged kali-rolling by ~1500 packages and a
+  bare `apt install` refuses the newer deps those packages need. The firstboot
+  now `full-upgrade`s first (noninteractive, `--force-confold/-confdef`).
+- **terraform** added the HashiCorp apt repo keyed on the codename → `kali-rolling`
+  404 (upstream only ships trixie/bookworm/noble). Dropped terraform. (`a724694`)
+- **docker** via `get.docker.com` had the same codename 404; switched to Kali's
+  `docker.io` + `docker-compose`. (`62ef6b6`)
+- **Re-bakeability:** SCRT's clones and the dotfiles clone weren't idempotent;
+  guarded them so a re-bake over a half-provisioned golden doesn't abort.
+
+### Honest reporting (nix-config `lab/provision/kali-firstboot.sh`, `lab/bin/lab`)
+
+A failed install left the firstboot dead *before* `systemctl poweroff`, so the
+host either waited to the 7200 s cap or — if the domain was destroyed by hand —
+printed "provisioned" over an empty image. Now: `set -Eeuo pipefail` + an `ERR`
+trap that records the failing line to `/var/log/lab-provision.failed` and powers
+off either way; success writes `/var/log/lab-provision.ok` with the pinned refs;
+`cmd_provision` `virt-cat`s that marker and judges the run by it, not by the
+poweroff. Also fixed a stale-log `EPERM` that blocked the run before boot, and
+the progress hint (libvirt keeps the serial log root-only → `sudo tail -f`).
+(`3c822c1`)
+
+### Shell: folded onto SCRT (vm-bootstrap `0d0285d`, nix-config `b205f3b`)
+
+The bare-repo checkout of the frozen `alexrf45/dotfiles` was wrong for a lab
+guest: it sourced `/home/fr3d/...` paths, called oh-my-zsh/zoxide/brew unguarded
+(the four errors the user saw), built `PATH` with empty fields (`.` on PATH — a
+real foothold on a box you `cd` into loot on), and checked out `.ssh/config`, git
+identity and 1Password `agent.toml` into every VM. Replaced: the shell layer now
+comes from **SCRT** (`resources/zsh` + `starship.toml` + `tmux.conf`) via
+`SCRT_DIR`, which the firstboot passes from the checkout it already makes. The
+firstboot clones both repos up front. The desktop layer is vendored under
+`vm-bootstrap/debian/dotfiles/`. A legacy-`~/.cfg` purge (`69b0a29`) and an
+unconditional `~/.zsh` rebuild clear what older images left behind, including
+leaked zsh layers (`aws/kube/tf/history/...`).
+
+### Desktop polish
+
+- **nvim**: `neovim_config_install` ran *after* the dotfiles, clobbering the
+  user's config with LazyVim starter (colors + 14 plugins lost, `nvim.bak.*`
+  piling up one per bake). Reordered + guarded; the dotfiles overlay now wins.
+- **kitty** added (i3's `$mod+Return` and workspace-1 autostart target it;
+  it was never installed).
+- **i3blocks**: Kali ships no `i3blocks-contrib`, so `/usr/share/i3blocks/*`
+  didn't exist and every block but the clock failed on loop. The four needed
+  (`cpu_usage iface memory volume-pulseaudio`) are installed from the contrib
+  repo at a pinned ref; battery/temperature dropped (meaningless under QEMU).
+- **Audio**: the lab VM had a spice backend but no `<sound>` device → no sinks.
+  Added `<sound model='ich9'/>` to the `lab up` XML.
+- **pactl / playerctl** added (dead XF86Audio keybindings, mediaplayer block).
+- **Fonts**: added UbuntuMono Nerd Font (the i3 bar font, previously missing and
+  silently falling back); fonts now skip if already present.
+- **picom** (`5ac5626` then `4207cce`): on QXL (no GL accel) it ran ~20 % CPU and
+  made apps lag and rofi flicker. First retuned (xrender + no blur + damage),
+  then removed entirely at the user's call — it ships an XDG autostart that runs
+  independent of i3, so `install.sh` *purges* it rather than just omitting it.
+- **xrandr** (`8c16cbc`): config targeted `HDMI-1`/`eDP-1` (the laptop's
+  outputs); QXL exposes a single `Virtual-1`, so it no-op'd at 1024×768. Repointed
+  to `Virtual-1 --mode 1920x1080`.
+
+### yarn + recon scripts (vm-bootstrap `31a5993`, `8c16cbc`)
+
+- `markdown-preview.nvim` builds with `cd app && yarn install`; the guest had no
+  node at all. Added `nodejs`/`npm`/`yarnpkg` (Kali packages) + a `yarn`→`yarnpkg`
+  symlink. Verified the plugin's `yarn install` runs clean (yarn 4.1).
+- Vendored `dorks`, `https-server`, `pub-ip` into `~/.local/bin` (on PATH via
+  SCRT's `.zprofile`), fixing two defects while at it (`https.py`'s
+  `except A | B` → tuple; `https-server`'s undefined-var `shred` under `set -u`).
+
+### Firefox (vm-bootstrap `8dcb521`)
+
+Baked via Kali's own Firefox enterprise policy (deep-merged into the distro
+`policies.json`, idempotent via a pristine `.vmb-orig`):
+- **FoxyProxy Standard** force-installed; its three proxies (Burp http :8080,
+  SOCKS socks5 :1080, Tor socks5 :9050 with `proxyDNS`) fed through the
+  `3rdparty` managed-storage key. The v9 proxy schema and the "managed `data`
+  must be a non-empty array or it's silently ignored" contract were pinned from
+  the FoxyProxy source, not guessed.
+- **Bookmarks** toolbar seeded (HackTheBox, GTFOBins, LOLBAS, revshells,
+  CyberChef, PayloadsAllTheThings, HackTricks); Kali already sets
+  `NoDefaultBookmarks`, so these are the whole bar.
+
+### Host-side durability (nix-config `b205f3b`)
+
+`dynamic_ownership = 0` in libvirt `qemu.conf`: libvirt was chowning the golden
+to root on VM start and leaving it `root:root` (unwritable) after, failing the
+next `lab provision` pre-check. qemu runs as root here anyway, so the chowning
+bought nothing. (Generated file lives at `/var/lib/libvirt/qemu.conf` on NixOS,
+not `/etc`; needs a `systemctl restart libvirtd` to take effect.)
 
 ## Verification
-- `nix flake check` — all pass (`templates` output gone; `thoth` + `lab-attacker` evaluate).
-- `nixos-rebuild build --flake .#thoth` — builds clean on every iteration (also gates `lab/bin/lab` through shellcheck via `writeShellApplication`).
-- `shellcheck -S warning` + `bash -n` clean on `lab/bin/lab`, `lab/provision/kali-firstboot.sh`, and vm-bootstrap `debian/install.sh`.
-- `libguestfs-test-tool` with `LIBGUESTFS_PATH` set → `===== TEST FINISHED OK =====` (confirmed the appliance fix).
-- Transient diag boot of `kali.qcow2` with a qxl device → screenshot showed the Kali lightdm login (image boots fine; confirmed the missing-video-device diagnosis).
 
-## Gotchas noted
-- **NixOS libguestfs needs `LIBGUESTFS_PATH`** pointing at `pkgs.libguestfs-appliance`, else `virt-customize` fails with `guestfs_launch failed`. Wired into the `lab` wrapper.
-- **Provisioning VM must have a video device** (qxl). Without one the Kali guest busy-loops in early boot (~90 MB RSS, high CPU) and never reaches the firstboot. Now included + a localhost VNC graphics device.
-- **Serial log is empty unless the firstboot tees to `/dev/ttyS0`** — Kali's console is graphical. Fixed.
-- The lab domain lives in **`qemu:///system`**; a bare `virsh list --all` (session URI) shows nothing. Use `sudo virsh …` or `LIBVIRT_DEFAULT_URI=qemu:///system`.
-- The golden `kali.qcow2` was `root:root 644` (unwritable); fixed once with `sudo chown root:libvirtd … && chmod 664`. New builds are 664.
-- My Bash sandbox leaks `LD_LIBRARY_PATH`, causing a false `GLIBC_2.43` error when it launches qemu directly — prefix `env -u LD_LIBRARY_PATH`. libvirt-launched VMs are unaffected.
-- Re-running `lab provision` injects a duplicate firstboot, but it's harmless — the first powers off before a second could run.
+- 7 bakes; the last (bake #7) folded in every change above, judged by the
+  `/var/log/lab-provision.ok` marker.
+- `nix flake check` and `nixos-rebuild build --flake .#thoth` clean after each
+  nix-config change; `shellcheck -S warning` clean on every bootstrap script.
+- Sealed-image spot checks via `virt-cat`/`virt-ls`: SCRT shell + starship,
+  oh-my-zsh plugin symlinks, exactly the 5 intended `~/.zsh` layers, nvim colors
+  surviving, identity files purged, i3blocks scripts, recon scripts executable,
+  FoxyProxy proxies + bookmarks in the policy.
+- **Live, user-confirmed:** VPN connected (starship indicator), FoxyProxy with
+  the three proxies, bookmarks bar, 1920×1080, snappy desktop.
 
-## Follow-ups / open items
-1. **Finish the end-to-end bake** (not yet done):
-   ```bash
-   sudo nixos-rebuild switch --flake .#thoth
-   VM_BOOTSTRAP_REF=feat/debian-kvm-lab lab provision kali
-   tail -f /var/lib/lab/images/provision-kali.log
-   # done when the domain leaves: sudo virsh list --all
-   ```
-   Then smoke-test: `lab up htb --image kali --net nat --workspace`, confirm i3 + SCRT tools, and `lab vpn htb htb_vpn`.
-2. **Merge order:** land vm-bootstrap PR #1 to its `main` first, then drop the `VM_BOOTSTRAP_REF=…` prefix (PR #76 defaults to `main`). Consider pinning `VM_BOOTSTRAP_REF` to a SHA after merge for reproducibility.
-3. Review/merge PR #75 and #76.
-4. If the real bake reveals timing issues, the `max=7200` wait cap and poweroff detection in `cmd_provision` may need tuning.
-5. Possible later: pin `KALI_VERSION` freshness; decide the nixos-attacker VM's fate vs. this Kali flow (still references `nix-ctf`).
+## Follow-ups
+
+1. **Merge order:** land vm-bootstrap PR #1 to its `main`, then drop the
+   `VM_BOOTSTRAP_REF=feat/debian-kvm-lab` override from the bake command — and
+   pin `VM_BOOTSTRAP_REF` to the merge SHA in `lab`, so a bake can't silently
+   follow a moving branch. Consider the same for `SCRT_REF` cadence.
+2. Review/merge nix-config PR #76 and PR #75.
+3. The nixos-attacker VM still references the retired `nix-ctf` — out of scope,
+   decide its fate separately.
+4. Live launch later: `lab up <engagement> --image kali --net nat --workspace`,
+   then `lab vpn <engagement> <op-doc>` (1Password unlocked + CLI integration on).
