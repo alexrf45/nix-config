@@ -20,6 +20,10 @@ final: prev: {
   # See pkgs/proton-drive-cli.nix for update instructions.
   proton-drive-cli = final.callPackage ../pkgs/proton-drive-cli.nix { };
 
+  # Wispr Flow — AI voice dictation (vendored AppImage).
+  # Not in nixpkgs; see pkgs/wispr-flow.nix for update instructions.
+  wispr-flow = final.callPackage ../pkgs/wispr-flow.nix { };
+
   # avd4linux — Azure Virtual Desktop client with CAC redirection.
   # Not in nixpkgs; see pkgs/avd4linux.nix for update instructions.
   # FreeRDP from unstable (3.31) rather than stable (3.26): upstream tests

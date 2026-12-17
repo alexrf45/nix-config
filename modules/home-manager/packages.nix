@@ -60,8 +60,8 @@
     google-chrome # CAC-authenticated DoD portals
     # Markdown Editor
     obsidian
-    protonmail-bridge-gui
-    thunderbird-latest
+    # Dictation
+    wispr-flow # Voice dictation (overlays/additions.nix)
   ];
 
   # -----------------------------------------------------------------------
