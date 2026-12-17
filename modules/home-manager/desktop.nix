@@ -105,6 +105,10 @@ in
         # screenshot (flameshot gui -> grim + slurp region, annotate in satty)
         "${mod}+p" = ''exec grim -g "$(slurp)" - | satty -f - --copy-command wl-copy --output-filename "$HOME/media/images/$(date +%Y-%m-%d_%H-%M-%S).png"'';
 
+        # dictation: tap to start, tap again to stop (Sway offers no GlobalShortcuts
+        # portal, so Flow can't bind this itself). Falls back to the CLI if it isn't running.
+        "${mod}+Shift+d" = "exec busctl --user --timeout=2 call ai.wispr.Flow /ai/wispr/Flow ai.wispr.Flow.Dictation Toggle || wispr-flow --toggle-dictation";
+
         # media / brightness keys
         "XF86AudioRaiseVolume"  = "exec pactl set-sink-volume @DEFAULT_SINK@ +10%";
         "XF86AudioLowerVolume"  = "exec pactl set-sink-volume @DEFAULT_SINK@ -10%";
