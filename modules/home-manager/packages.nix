@@ -62,8 +62,6 @@
     obsidian
     # Dictation
     wispr-flow # Voice dictation (overlays/additions.nix)
-    protonmail-bridge-gui
-    thunderbird-latest
   ];
 
   # -----------------------------------------------------------------------
