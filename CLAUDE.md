@@ -21,6 +21,8 @@ Build/switch: `sudo nixos-rebuild switch --flake .#thoth` (see the `/rebuild` co
 
 Hardware/storage/boot detail lives in `docs/hardware.md`; first-time setup in `docs/bootstrap.md`;
 the two desktop sessions (GDM pinning, Dux, X11/Wayland split) in `docs/desktop.md`.
+Local inference on a planned second host (`ptah`, a Strix Halo box on the tailnet) is evaluated in
+`docs/local-inference-plan.md` — planning only, nothing bought or built.
 
 ## Structure
 
