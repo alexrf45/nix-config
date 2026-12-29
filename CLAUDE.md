@@ -31,8 +31,8 @@ hosts/<host>/          host entry + hardware-configuration.nix
 modules/nixos/         system modules (hardware, networking, security, desktop, audio, …)
 modules/home-manager/  HM modules (shell, terminal, editor, tmux, git, dev-tools, …)
 home-manager/<host>/   per-user HM entry point
-overlays/              unstable-packages + additions (vendored pkgs) + unstable-pins overlays
-pkgs/                  vendored derivations (1Password CLI/GUI beta) + pinned manifests
+overlays/              unstable-packages + additions (vendored pkgs) overlays
+pkgs/                  vendored derivations (1Password CLI/GUI beta)
 templates/             flake templates (python, mkdocs)
 secrets/               SOPS-encrypted .yaml (age)
 ```
@@ -52,9 +52,9 @@ xkb, portals), so it stays imported — see `docs/desktop.md`.
   1. stable `nixpkgs` — the default.
   2. `pkgs-unstable.<pkg>` — stable is too old, the channel's cadence is fine (`mise`,
      `tailscale`). Moves on `/flake-update`.
-  3. a pin on top of unstable (`overlays/unstable-pins.nix`) — the package moves faster than the
-     channel. `claude-code` lives here: it ships ~daily, and bumping the whole unstable input to
-     chase it also rebuilds `spotify-player` from source. Bumping a pin is independent of the lock.
+  3. a pin on top of unstable — the package moves faster than the channel, so its version is
+     overridden independently of the lock. Currently unused: `claude-code` sat here until the
+     channel caught up (2026-12-28); revive from commit 8cfbecc if it drifts again.
   4. vendored `pkgs/*.nix` + `overlays/additions.nix` — not in nixpkgs at all (1Password betas,
      `imessage-exporter`, `proton-drive-cli`).
   5. an upstream flake input — upstream publishes a good flake and you want to track it
