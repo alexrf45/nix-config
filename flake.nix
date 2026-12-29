@@ -73,18 +73,18 @@
       ];
     };
 
-    # NixOS attacker VM — reproducible variant alongside the Kali golden image.
-    # Evaluate/introspect here; build the disk via packages.lab-attacker.
-    nixosConfigurations.lab-attacker = nixpkgs.lib.nixosSystem {
+    # NixOS lab VM — reproducible variant alongside the Kali golden image.
+    # Evaluate/introspect here; build the disk via packages.lab-vm.
+    nixosConfigurations.lab-vm = nixpkgs.lib.nixosSystem {
       inherit system;
       specialArgs = { inherit inputs outputs pkgs-unstable; };
-      modules = [ ./lab/nixos-attacker/configuration.nix ];
+      modules = [ ./lab/nixos-vm/configuration.nix ];
     };
 
-    # `nix build .#lab-attacker` -> a qcow2 to promote to a lab golden image.
+    # `nix build .#lab-vm` -> a qcow2 to promote to a lab golden image.
     # Uses the native nixpkgs image builder (nixos-generators was upstreamed
     # in 25.05), so no extra flake input is needed.
-    packages.${system}.lab-attacker =
-      self.nixosConfigurations.lab-attacker.config.system.build.images.qemu;
+    packages.${system}.lab-vm =
+      self.nixosConfigurations.lab-vm.config.system.build.images.qemu;
   };
 }

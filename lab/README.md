@@ -10,7 +10,7 @@ networks/*.xml          lab-isolated (no NAT) + lab-nat definitions
 provision/*-firstboot.sh  first-boot scripts baked in by `lab provision`
 kali/                   Kali golden-image notes
 windows/                Windows client VM: autounattend + driver notes
-nixos-attacker/         the reproducible NixOS attacker VM (nix build .#lab-attacker)
+nixos-vm/               the reproducible NixOS lab VM (nix build .#lab-vm)
 ```
 
 Quick start:

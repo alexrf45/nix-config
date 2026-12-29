@@ -4,7 +4,7 @@
   config,
   ...
 }: {
-  # Lean attacker-VM home. Reuses the SAME shared HM modules as thoth so the
+  # Lean lab-VM home. Reuses the SAME shared HM modules as thoth so the
   # shell, prompt, terminal, editor, tmux, git and especially the i3 desktop
   # are byte-identical to the host — no second config to drift. thoth-only
   # pieces (Sway/Dux, spotify, daily-driver GUI apps) are intentionally dropped.
