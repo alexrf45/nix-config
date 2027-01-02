@@ -176,6 +176,21 @@ in
   # satty --output-filename won't create the directory itself.
   systemd.user.tmpfiles.rules = ["d %h/media/images 0755 - - -"];
 
+  # Sway doesn't run XDG autostart, so Flow's own autostart entry never fires; start it here.
+  systemd.user.services.wispr-flow = {
+    Unit = {
+      Description = "Wispr Flow voice dictation";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" "tray.target" ];
+    };
+    Service = {
+      ExecStart = "${pkgs.wispr-flow}/bin/wispr-flow --opened-at-login";
+      Restart = "on-failure";
+      RestartSec = 3;
+    };
+    Install.WantedBy = [ "sway-session.target" ];
+  };
+
   # Output profiles, applied on hotplug: external-only when docked, laptop panel
   # otherwise. Sway migrates the disabled output's workspaces to the live one.
   # A profile matches only when its outputs are exactly the connected set.
