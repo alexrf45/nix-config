@@ -1,4 +1,8 @@
-{pkgs, ...}: let
+{
+  lib,
+  pkgs,
+  ...
+}: let
   # The `lab` CLI (lab/bin/lab) with its runtime deps pinned. shellcheck gates
   # the build, so the script stays lint-clean.
   labCli = pkgs.writeShellApplication {
@@ -47,6 +51,10 @@ in {
       '';
     };
   };
+
+  # libvirtd wires insecure cloud-hypervisor (GHSA-v7p5-939x-236r) into virtchd; qemu driver only.
+  systemd.services.virtchd.path = lib.mkForce [];
+
   programs.virt-manager.enable = true;
   virtualisation.spiceUSBRedirection.enable = true;
 

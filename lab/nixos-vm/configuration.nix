@@ -7,13 +7,13 @@
   ...
 }: {
   # -------------------------------------------------------------------------
-  # NixOS attacker VM — the reproducible/shareable variant alongside Kali.
+  # NixOS lab VM — the reproducible/shareable variant alongside Kali.
   #
-  # Built to a qcow2 via nixos-generators (`nix build .#lab-attacker`), then
+  # Built to a qcow2 via nixos-generators (`nix build .#lab-vm`), then
   # promoted to a golden image for the `lab` CLI. It is a libvirt/SPICE guest:
   # qemu-guest-agent + spice-vdagent for clipboard/resize, virtiofs for the
   # --workspace mount. The i3 desktop and shell come from the SAME shared HM
-  # modules as thoth (home-manager/lab-attacker), so there's one config to
+  # modules as thoth (home-manager/lab-vm), so there's one config to
   # maintain, not two. Deep tool profiles come from the nix-ctf devShells run
   # inside this VM — see docs/lab.md.
   # -------------------------------------------------------------------------
@@ -29,7 +29,7 @@
         useGlobalPkgs = true;
         useUserPackages = true;
         extraSpecialArgs = {inherit inputs outputs pkgs-unstable;};
-        users.fr3d = import ../../home-manager/lab-attacker/fr3d;
+        users.fr3d = import ../../home-manager/lab-vm/fr3d;
       };
     }
   ];
@@ -45,7 +45,7 @@
 
   nixpkgs.config.allowUnfree = true; # terraform (dev-tools), wireshark, …
 
-  networking.hostName = "lab-attacker";
+  networking.hostName = "lab-vm";
   networking.networkmanager.enable = false;
   networking.useDHCP = lib.mkDefault true; # virtio NIC from lab-nat / lab-isolated
 

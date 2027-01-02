@@ -5,7 +5,7 @@ Ephemeral libvirt/KVM VMs for security research
 - **Host plumbing** — `modules/nixos/lab.nix` (libvirt + swtpm + virtiofsd, two
   lab networks, a storage pool, and the `lab` CLI).
 - **Guests** — a Kali golden image (daily driver) and a reproducible NixOS
-  attacker VM (`nix build .#lab-attacker`); a Windows client VM for payload dev.
+  lab VM (`nix build .#lab-vm`); a Windows client VM for payload dev.
 - **Model** — one maintained *golden* image per guest; every `lab up` spins a
   throwaway qcow2 **overlay** on a **transient** domain, so a reboot or
   `lab down` leaves the golden image intact. Only `~/labs/<name>` persists.
@@ -112,21 +112,21 @@ shows up in `/mnt/ws` immediately. `lab vpn` defaults to the `Security` vault
 baked in at `/etc/profile.d/lab-workspace.sh` and sourced from the interactive rc files
 as well, since an i3 terminal is not a login shell.
 
-## The NixOS attacker VM
+## The NixOS lab VM
 
 A reproducible alternative to Kali, sharing thoth's exact i3 desktop and shell
-(same Home Manager modules — `home-manager/lab-attacker/`), so there is one
+(same Home Manager modules — `home-manager/lab-vm/`), so there is one
 config to maintain, not two.
 
 ```bash
-nix build .#lab-attacker                       # -> ./result (a qcow2)
+nix build .#lab-vm                             # -> ./result (a qcow2)
 install -m660 result/nixos.qcow2 /var/lib/lab/images/nixos.qcow2
 qemu-img resize /var/lib/lab/images/nixos.qcow2 40G   # qcow is sparse
 lab up research --image nixos --net both --workspace
 ```
 
 Login is `fr3d` with the throwaway-lab password set in
-`lab/nixos-attacker/configuration.nix` (a committed yescrypt hash, not
+`lab/nixos-vm/configuration.nix` (a committed yescrypt hash, not
 plaintext — rotate it there or `passwd` in the guest), then i3 starts. It
 carries direnv + nix-direnv so the nix-ctf `.envrc` shells activate on `cd`.
 
